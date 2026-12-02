@@ -36,7 +36,30 @@ enum MessageType {
   SHARED_POST
 }
 
-// --- LinkU-AI enums ---
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  INAPPROPRIATE_CONTENT
+  IMPERSONATION
+  SCAM_OR_FRAUD
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+enum NotificationType {
+  CONNECTION_REQUEST
+  CONNECTION_ACCEPTED
+  BOOKING_COMPLETED
+  BOOKING_CANCELED
+  REVIEW_RECEIVED
+}
+
+// --- Conitibi-AI enums ---
 enum RawDataSourceType {
   CDS
   WEBSITE
@@ -71,13 +94,30 @@ enum AdmissionsResult {
 }
 
 model User {
-  id             String    @id @default(cuid())
-  clerkId        String    @unique
-  email          String    @unique
-  role           Role
-  isActive       Boolean   @default(true)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id        String   @id @default(cuid())
+  clerkId   String   @unique
+  email     String   @unique
+  role      Role
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /** Profile photo URL — either a real Clerk-hosted photo (synced once for real accounts) or
+   * a deterministic generated avatar (DiceBear, seeded by this user's id) for everyone else.
+   * Storing it here instead of live-fetching from Clerk on every request avoids making one
+   * external API call per author on every feed/comment load — most authors are synthetic
+   * personas with no Clerk account at all, so that call would always fail anyway. */
+  imageUrl String?
+
+  /** Human-readable profile URL slug, e.g. "josemartins-482" — a slugified display name plus
+   * a random 3-digit differentiator (names collide constantly at this scale). Assigned once
+   * and never changed automatically, so profile URLs stay stable across profile edits. */
+  profileSlug String? @unique
+
+  /** Last time the AI agent worker acted as this persona (posted/commented/replied). Null
+   * for users the worker has never touched — including every real logged-in user, since the
+   * worker only ever acts on their behalf reactively, never autonomously. */
+  lastAgentActionAt DateTime?
 
   studentProfile StudentProfile?
   mentorProfile  MentorProfile?
@@ -95,20 +135,29 @@ model User {
   sentMessages     Message[] @relation("MessageSender")
   receivedMessages Message[] @relation("MessageReceiver")
 
-  transactions Transaction[]
-  createdChannels Channel[]      @relation("ChannelCreator")
+  transactions       Transaction[]
+  createdChannels    Channel[]       @relation("ChannelCreator")
   channelMemberships ChannelMember[]
-  posts            Post[]
-  comments         Comment[]
-  postUpvotes      PostUpvote[]
+  posts              Post[]
+  comments           Comment[]
+  postUpvotes        PostUpvote[]
 
-  // LinkU-AI
-  userGlobalProfile     UserGlobalProfile?
+  reportsFiled    Report[] @relation("ReportsFiled")
+  reportsReceived Report[] @relation("ReportsAgainstUser")
+  reportsResolved Report[] @relation("ReportsResolved")
+
+  notificationsReceived  Notification[] @relation("NotificationsReceived")
+  notificationsTriggered Notification[] @relation("NotificationsTriggered")
+
+  auditLogs AuditLog[] @relation("AuditLogsByActor")
+
+  // Conitibi-AI
+  userGlobalProfile          UserGlobalProfile?
   userUniversityApplications UserUniversityApplication[]
-  lors                  Lor[]
-  essayAnalyses         EssayAnalysis[]
-  admissionsOutcomes    AdmissionsOutcome[]
-  approvedUniversityStats UniversityStatistics[] @relation("ApprovedByAdmin")
+  lors                       Lor[]
+  essayAnalyses              EssayAnalysis[]
+  admissionsOutcomes         AdmissionsOutcome[]
+  approvedUniversityStats    UniversityStatistics[]      @relation("ApprovedByAdmin")
 
   @@index([role])
 }
@@ -145,25 +194,80 @@ model ChannelMember {
 }
 
 model Post {
-  id        String   @id @default(cuid())
-  channelId String?
-  authorId  String
-  title     String
-  body      String
-  mediaUrls String[] @default([])
-  upvotes   Int      @default(0)
-  shareCount Int     @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String   @id @default(cuid())
+  channelId  String?
+  authorId   String
+  title      String
+  body       String
+  mediaUrls  String[] @default([])
+  upvotes    Int      @default(0)
+  shareCount Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  channel Channel? @relation(fields: [channelId], references: [id], onDelete: SetNull)
-  author  User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  comments Comment[]
-  upvoteRecords PostUpvote[]
-  sharedMessages Message[] @relation("PostShares")
+  channel        Channel?     @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  author         User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments       Comment[]
+  upvoteRecords  PostUpvote[]
+  sharedMessages Message[]    @relation("PostShares")
+  reports        Report[]     @relation("ReportsAgainstPost")
 
   @@index([channelId, createdAt])
   @@index([authorId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  targetType String
+  targetId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("AuditLogsByActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  recipientId String
+  actorId     String?
+  type        NotificationType
+  title       String
+  body        String?
+  linkUrl     String?
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  recipient User  @relation("NotificationsReceived", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User? @relation("NotificationsTriggered", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([recipientId, readAt, createdAt])
+}
+
+model Report {
+  id             String       @id @default(cuid())
+  reporterId     String
+  reportedUserId String?
+  reportedPostId String?
+  reason         ReportReason
+  details        String?
+  status         ReportStatus @default(PENDING)
+  resolvedAt     DateTime?
+  resolvedById   String?
+  createdAt      DateTime     @default(now())
+
+  reporter     User  @relation("ReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUser User? @relation("ReportsAgainstUser", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reportedPost Post? @relation("ReportsAgainstPost", fields: [reportedPostId], references: [id], onDelete: Cascade)
+  resolvedBy   User? @relation("ReportsResolved", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([reportedUserId])
+  @@index([reportedPostId])
 }
 
 model PostUpvote {
@@ -221,24 +325,24 @@ model StudentProfile {
 }
 
 model MentorProfile {
-  id                  String                   @id @default(cuid())
-  userId              String                   @unique
-  fullName            String
-  country             String
-  university          String
-  major               String
-  graduationYear      Int
+  id                   String                   @id @default(cuid())
+  userId               String                   @unique
+  fullName             String
+  country              String
+  university           String
+  major                String
+  graduationYear       Int
   acceptedUniversities String[]
-  scholarships        String[]
-  hourlyRateCents     Int
-  availableTimeSlots  DateTime[]
-  verificationStatus  MentorVerificationStatus @default(PENDING)
-  verificationBadge   Boolean                  @default(false)
-  averageRating       Decimal                  @default(0) @db.Decimal(3, 2)
-  reviewCount         Int                      @default(0)
-  bio                 String?
-  createdAt           DateTime                 @default(now())
-  updatedAt           DateTime                 @updatedAt
+  scholarships         String[]
+  hourlyRateCents      Int
+  availableTimeSlots   DateTime[]
+  verificationStatus   MentorVerificationStatus @default(PENDING)
+  verificationBadge    Boolean                  @default(false)
+  averageRating        Decimal                  @default(0) @db.Decimal(3, 2)
+  reviewCount          Int                      @default(0)
+  bio                  String?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -247,7 +351,7 @@ model MentorProfile {
 }
 
 model Booking {
-  id                String       @id @default(cuid())
+  id                String        @id @default(cuid())
   studentId         String
   mentorId          String
   durationMinutes   Int
@@ -256,26 +360,27 @@ model Booking {
   totalAmountCents  Int
   platformFeeCents  Int
   mentorPayoutCents Int
-  stripeSessionId   String?      @unique
+  stripeSessionId   String?       @unique
   status            BookingStatus @default(UPCOMING)
   completedAt       DateTime?
   canceledAt        DateTime?
   adminActionById   String?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
-  student User  @relation("StudentBookings", fields: [studentId], references: [id], onDelete: Cascade)
-  mentor  User  @relation("MentorBookings", fields: [mentorId], references: [id], onDelete: Cascade)
+  student       User  @relation("StudentBookings", fields: [studentId], references: [id], onDelete: Cascade)
+  mentor        User  @relation("MentorBookings", fields: [mentorId], references: [id], onDelete: Cascade)
   adminActionBy User? @relation("AdminBookingActions", fields: [adminActionById], references: [id], onDelete: SetNull)
 
   review      Review?
   transaction Transaction?
   messages    Message[]
 
+  @@unique([mentorId, startTime])
+  @@unique([mentorId, startTime, endTime])
   @@index([studentId, status])
   @@index([mentorId, status])
   @@index([startTime, endTime])
-  @@unique([mentorId, startTime, endTime])
 }
 
 model Review {
@@ -325,9 +430,9 @@ model Message {
   bookingId    String?
   createdAt    DateTime    @default(now())
 
-  sender   User        @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
-  receiver User        @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
-  post     Post?       @relation("PostShares", fields: [postId], references: [id], onDelete: SetNull)
+  sender     User        @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User        @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  post       Post?       @relation("PostShares", fields: [postId], references: [id], onDelete: SetNull)
   connection Connection? @relation(fields: [connectionId], references: [id], onDelete: Cascade)
   booking    Booking?    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
@@ -354,37 +459,37 @@ model Transaction {
   @@index([userId, createdAt])
 }
 
-// --- LinkU-AI models ---
+// --- Conitibi-AI models ---
 
 model University {
-  id                  String   @id @default(cuid())
-  name                String
-  slug                String   @unique
-  country             String?
-  state               String?
-  supplementPromptsJson Json?  // array of strings: university-specific essay prompts
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                    String   @id @default(cuid())
+  name                  String
+  slug                  String   @unique
+  country               String?
+  state                 String?
+  supplementPromptsJson Json? // array of strings: university-specific essay prompts
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  rawData           UniversityRawData[]
-  statistics        UniversityStatistics[]
-  statisticsHistory UniversityStatisticsHistory[]
-  majorMultipliers  UniversityMajorMultiplier[]
-  values            UniversityValues?
-  applications      UserUniversityApplication[]
-  essayAnalyses     EssayAnalysis[]
+  rawData            UniversityRawData[]
+  statistics         UniversityStatistics[]
+  statisticsHistory  UniversityStatisticsHistory[]
+  majorMultipliers   UniversityMajorMultiplier[]
+  values             UniversityValues?
+  applications       UserUniversityApplication[]
+  essayAnalyses      EssayAnalysis[]
   admissionsOutcomes AdmissionsOutcome[]
 
   @@index([slug])
 }
 
 model UniversityRawData {
-  id            String             @id @default(cuid())
-  universityId  String
-  sourceType    RawDataSourceType
-  year          Int
-  rawJson       Json
-  createdAt     DateTime           @default(now())
+  id           String            @id @default(cuid())
+  universityId String
+  sourceType   RawDataSourceType
+  year         Int
+  rawJson      Json
+  createdAt    DateTime          @default(now())
 
   university University @relation(fields: [universityId], references: [id], onDelete: Cascade)
 
@@ -392,52 +497,52 @@ model UniversityRawData {
 }
 
 model UniversityStatistics {
-  id                         String    @id @default(cuid())
-  universityId               String
-  year                       Int
-  gpa25                      Decimal?  @db.Decimal(4, 2)
-  gpa50                      Decimal?  @db.Decimal(4, 2)
-  gpa75                      Decimal?  @db.Decimal(4, 2)
-  sat25                      Int?
-  sat50                      Int?
-  sat75                      Int?
-  acceptanceRate             Decimal?  @db.Decimal(5, 2)
-  internationalAcceptanceRate Decimal? @db.Decimal(5, 2)
-  needBlind                  Boolean   @default(false)
-  needAwareSeverity          Int?     // 1-3
-  edBoostFactor              Decimal?  @db.Decimal(3, 2)
-  isActive                   Boolean   @default(false)
-  dataConfidenceScore        Int?     // 0-100
-  approvedAt                 DateTime?
-  approvedById               String?
-  createdAt                  DateTime  @default(now())
-  updatedAt                  DateTime  @updatedAt
+  id                          String    @id @default(cuid())
+  universityId                String
+  year                        Int
+  gpa25                       Decimal?  @db.Decimal(4, 2)
+  gpa50                       Decimal?  @db.Decimal(4, 2)
+  gpa75                       Decimal?  @db.Decimal(4, 2)
+  sat25                       Int?
+  sat50                       Int?
+  sat75                       Int?
+  acceptanceRate              Decimal?  @db.Decimal(5, 2)
+  internationalAcceptanceRate Decimal?  @db.Decimal(5, 2)
+  needBlind                   Boolean   @default(false)
+  needAwareSeverity           Int? // 1-3
+  edBoostFactor               Decimal?  @db.Decimal(3, 2)
+  isActive                    Boolean   @default(false)
+  dataConfidenceScore         Int? // 0-100
+  approvedAt                  DateTime?
+  approvedById                String?
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
 
   university University @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  approvedBy User?       @relation("ApprovedByAdmin", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedBy User?      @relation("ApprovedByAdmin", fields: [approvedById], references: [id], onDelete: SetNull)
 
   @@unique([universityId, year])
   @@index([universityId, isActive])
 }
 
 model UniversityStatisticsHistory {
-  id                         String   @id @default(cuid())
-  universityId               String
-  year                       Int
-  gpa25                      Decimal?  @db.Decimal(4, 2)
-  gpa50                      Decimal?  @db.Decimal(4, 2)
-  gpa75                      Decimal?  @db.Decimal(4, 2)
-  sat25                      Int?
-  sat50                      Int?
-  sat75                      Int?
-  acceptanceRate             Decimal?  @db.Decimal(5, 2)
+  id                          String   @id @default(cuid())
+  universityId                String
+  year                        Int
+  gpa25                       Decimal? @db.Decimal(4, 2)
+  gpa50                       Decimal? @db.Decimal(4, 2)
+  gpa75                       Decimal? @db.Decimal(4, 2)
+  sat25                       Int?
+  sat50                       Int?
+  sat75                       Int?
+  acceptanceRate              Decimal? @db.Decimal(5, 2)
   internationalAcceptanceRate Decimal? @db.Decimal(5, 2)
-  needBlind                  Boolean   @default(false)
-  needAwareSeverity          Int?
-  edBoostFactor              Decimal?  @db.Decimal(3, 2)
-  dataConfidenceScore        Int?
-  effectiveAt                DateTime @default(now())
-  createdAt                  DateTime @default(now())
+  needBlind                   Boolean  @default(false)
+  needAwareSeverity           Int?
+  edBoostFactor               Decimal? @db.Decimal(3, 2)
+  dataConfidenceScore         Int?
+  effectiveAt                 DateTime @default(now())
+  createdAt                   DateTime @default(now())
 
   university University @relation(fields: [universityId], references: [id], onDelete: Cascade)
 
@@ -461,7 +566,7 @@ model UniversityMajorMultiplier {
 model UniversityValues {
   id           String   @id @default(cuid())
   universityId String   @unique
-  valuesJson   Json     // e.g. ["Intellectual curiosity", "Community engagement"]
+  valuesJson   Json // e.g. ["Intellectual curiosity", "Community engagement"]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -480,7 +585,7 @@ model UserGlobalProfile {
   otherScoresJson Json     @default("[]") // e.g. [{ name: "AP Calculus BC", value: "5" }]
   intendedMajor   String?
   personalEssay   String?
-  lorRating       Int?     // 1-10
+  lorRating       Int? // 1-10
   hooksJson       Json?    @default("[]")
   resumeUrl       String?
   createdAt       DateTime @default(now())
@@ -492,18 +597,18 @@ model UserGlobalProfile {
 }
 
 model UserUniversityApplication {
-  id                      String            @id @default(cuid())
-  userId                  String
-  universityId            String
-  round                   ApplicationRound
-  financialAidRequest     Boolean?
-  supplementEssay         String?           // legacy single essay; prefer supplementEssaysJson
-  supplementEssaysJson    Json?             // array of { heading, wordLimit, answer }
+  id                          String            @id @default(cuid())
+  userId                      String
+  universityId                String
+  round                       ApplicationRound
+  financialAidRequest         Boolean?
+  supplementEssay             String? // legacy single essay; prefer supplementEssaysJson
+  supplementEssaysJson        Json? // array of { heading, wordLimit, answer }
   universitySpecificQuestions Json?
-  portfolioLinks          String[]          @default([])
-  status                  ApplicationStatus @default(DRAFT)
-  createdAt               DateTime          @default(now())
-  updatedAt               DateTime          @updatedAt
+  portfolioLinks              String[]          @default([])
+  status                      ApplicationStatus @default(DRAFT)
+  createdAt                   DateTime          @default(now())
+  updatedAt                   DateTime          @updatedAt
 
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   university University @relation(fields: [universityId], references: [id], onDelete: Cascade)
@@ -517,9 +622,9 @@ model Lor {
   id                 String   @id @default(cuid())
   userId             String
   teacherName        String
-  strengthRating     Int      // 1-10
-  relationshipRating Int      // 1-10
-  credibilityRating  Int      // 1-10
+  strengthRating     Int // 1-10
+  relationshipRating Int // 1-10
+  credibilityRating  Int // 1-10
   createdAt          DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -528,19 +633,19 @@ model Lor {
 }
 
 model EssayAnalysis {
-  id                    String    @id @default(cuid())
-  userId                String
-  universityId          String?
-  essayType             EssayType
-  contentHash           String?
-  coherence             Int?      // 1-10 from AI
-  narrativeDepth        Int?
-  originality           Int?
-  alignment             Int?      // value alignment 1-10
-  essayScore0_100       Int?
+  id                       String    @id @default(cuid())
+  userId                   String
+  universityId             String?
+  essayType                EssayType
+  contentHash              String?
+  coherence                Int? // 1-10 from AI
+  narrativeDepth           Int?
+  originality              Int?
+  alignment                Int? // value alignment 1-10
+  essayScore0_100          Int?
   valueAlignmentScore0_100 Int?
-  rawResponseJson       Json?
-  createdAt             DateTime  @default(now())
+  rawResponseJson          Json?
+  createdAt                DateTime  @default(now())
 
   user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   university University? @relation(fields: [universityId], references: [id], onDelete: SetNull)
@@ -550,12 +655,12 @@ model EssayAnalysis {
 }
 
 model AdmissionsOutcome {
-  id           String           @id @default(cuid())
-  userId       String?
-  universityId String
+  id            String           @id @default(cuid())
+  userId        String?
+  universityId  String
   profileVector Json
-  result       AdmissionsResult
-  createdAt    DateTime         @default(now())
+  result        AdmissionsResult
+  createdAt     DateTime         @default(now())
 
   university University @relation(fields: [universityId], references: [id], onDelete: Cascade)
   user       User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
