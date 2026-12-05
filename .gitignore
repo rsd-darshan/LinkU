@@ -33,3 +33,7 @@ certificates
 # User uploads (S3 or local); never commit runtime files
 public/uploads/*
 !public/uploads/.gitkeep
+
+# Generated seed account records
+/scripts/seed-community/.progress/
+/scripts/seed-community/real-accounts.csv

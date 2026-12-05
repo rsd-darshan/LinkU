@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
+import { headers } from "next/headers";
 import { ZodError } from "zod";
+import { Prisma } from "@prisma/client";
 import { logger } from "@/lib/logger";
+
+async function getRequestId(): Promise<string | undefined> {
+  try {
+    return (await headers()).get("x-request-id") ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export function ok<T>(data: T, status = 200) {
   return NextResponse.json(data, { status });
@@ -28,14 +38,19 @@ export function serverError(message = "Internal Server Error") {
   return NextResponse.json({ error: message }, { status: 500 });
 }
 
+export function tooManyRequests(retryAfterSeconds: number, message = "Too many requests") {
+  return NextResponse.json(
+    { error: message, code: "RATE_LIMITED" },
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
+  );
+}
+
 /**
  * Centralized API error handler. Maps known errors to HTTP responses,
  * logs all errors (structured in production), and never exposes stack or internal details in the response.
+ * Reads the request ID stamped by middleware (proxy.ts) so 5xx logs and responses are traceable.
  */
-export function handleApiError(error: unknown, requestId?: string): NextResponse {
-  const meta: Record<string, unknown> = {};
-  if (requestId) meta.requestId = requestId;
-
+export async function handleApiError(error: unknown): Promise<NextResponse> {
   if (error instanceof ZodError) {
     const message = error.issues.map((e) => e.message).join(", ");
     return badRequest(message, "VALIDATION_ERROR");
@@ -43,8 +58,14 @@ export function handleApiError(error: unknown, requestId?: string): NextResponse
   if (error instanceof Error && (error.message === "Unauthorized" || error.message === "Forbidden")) {
     return error.message === "Unauthorized" ? unauthorized() : forbidden();
   }
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    return badRequest("This conflicts with an existing record. Please refresh and try again.", "CONFLICT");
+  }
 
   // Log every 5xx-worthy error; never expose stack or internal details in response
-  logger.error("API error", { ...meta, error });
-  return serverError();
+  const requestId = await getRequestId();
+  logger.error("API error", { requestId, error });
+  const response = serverError();
+  if (requestId) response.headers.set("x-request-id", requestId);
+  return response;
 }

@@ -2,6 +2,7 @@ import { auth, clerkClient } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import type { Role, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { assignProfileSlug } from "@/lib/profile-slug";
 
 export async function getCurrentDbUser(): Promise<User | null> {
   const { userId } = await auth();
@@ -60,8 +61,12 @@ export async function syncClerkUserToDb() {
     }
   });
 
+  // Placeholder slug from the email prefix — onboarding upgrades this to a name-based one
+  // once the user actually has a display name.
+  const slug = await assignProfileSlug(created.id, email.split("@")[0]);
+
   await syncClerkRoleMetadata(created.clerkId, created.role);
-  return created;
+  return { ...created, profileSlug: slug };
 }
 
 export async function syncClerkRoleMetadata(clerkId: string, role: Role) {
