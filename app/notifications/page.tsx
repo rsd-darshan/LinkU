@@ -1,8 +1,17 @@
-import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { NotificationsClient } from "@/components/notifications/notifications-client";
+
+export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage() {
-  await requireUser();
+  const currentUser = await requireUser();
+
+  const notifications = await prisma.notification.findMany({
+    where: { recipientId: currentUser.id },
+    orderBy: { createdAt: "desc" },
+    take: 50
+  });
 
   return (
     <section className="page-content route-shell route-notifications" aria-labelledby="notifications-title">
@@ -13,22 +22,17 @@ export default async function NotificationsPage() {
           Track your latest activity across connections, messages, channels, and mentoring.
         </p>
       </div>
-      <div className="grid gap-3">
-        <article className="card-app">
-          <h2 className="text-title-sm text-slate-900">Connection activity</h2>
-          <p className="mt-1 text-body-sm text-slate-600">New requests and responses will appear here.</p>
-          <Link href="/networking" className="focus-ring mt-3 inline-flex min-h-[44px] items-center text-body-sm font-medium text-brand-600 hover:text-brand-700">
-            Open Connections
-          </Link>
-        </article>
-        <article className="card-app">
-          <h2 className="text-title-sm text-slate-900">Chat activity</h2>
-          <p className="mt-1 text-body-sm text-slate-600">Unread conversations and mentions will appear here.</p>
-          <Link href="/messages" className="focus-ring mt-3 inline-flex min-h-[44px] items-center text-body-sm font-medium text-brand-600 hover:text-brand-700">
-            Open Chat
-          </Link>
-        </article>
-      </div>
+      <NotificationsClient
+        initialNotifications={notifications.map((n) => ({
+          id: n.id,
+          type: n.type,
+          title: n.title,
+          body: n.body,
+          linkUrl: n.linkUrl,
+          readAt: n.readAt ? n.readAt.toISOString() : null,
+          createdAt: n.createdAt.toISOString()
+        }))}
+      />
     </section>
   );
 }
