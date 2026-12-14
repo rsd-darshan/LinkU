@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { badRequest, handleApiError, ok } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { connectionRequestSchema } from "@/lib/validation";
+import { createNotification } from "@/services/notifications";
 
 export async function GET() {
   try {
@@ -17,11 +18,13 @@ export async function GET() {
             id: true,
             role: true,
             email: true,
+            imageUrl: true,
+            profileSlug: true,
             studentProfile: {
-              select: { fullName: true }
+              select: { fullName: true, intendedMajor: true, country: true }
             },
             mentorProfile: {
-              select: { fullName: true }
+              select: { fullName: true, major: true, country: true }
             }
           }
         },
@@ -30,11 +33,13 @@ export async function GET() {
             id: true,
             role: true,
             email: true,
+            imageUrl: true,
+            profileSlug: true,
             studentProfile: {
-              select: { fullName: true }
+              select: { fullName: true, intendedMajor: true, country: true }
             },
             mentorProfile: {
-              select: { fullName: true }
+              select: { fullName: true, major: true, country: true }
             }
           }
         }
@@ -81,6 +86,14 @@ export async function POST(req: NextRequest) {
         requesterId: currentUser.id,
         receiverId: payload.receiverId
       }
+    });
+
+    await createNotification({
+      recipientId: payload.receiverId,
+      actorId: currentUser.id,
+      type: "CONNECTION_REQUEST",
+      title: "New connection request",
+      linkUrl: "/networking"
     });
 
     return ok({ connection }, 201);

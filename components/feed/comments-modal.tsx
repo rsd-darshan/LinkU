@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Avatar } from "@/components/ui/avatar";
+import { TranslatableText } from "@/components/ui/translatable-text";
 
 export type CommentModalAuthor = {
   id: string;
@@ -10,6 +12,7 @@ export type CommentModalAuthor = {
   studentProfile: { fullName: string } | null;
   mentorProfile: { fullName: string } | null;
   imageUrl?: string | null;
+  profileSlug?: string | null;
 };
 
 export type CommentModalEntry = {
@@ -30,14 +33,6 @@ function displayName(author: CommentModalAuthor) {
   return author.studentProfile?.fullName || author.mentorProfile?.fullName || "User";
 }
 
-function initialsFromName(name: string) {
-  const clean = name.trim();
-  if (!clean) return "?";
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ""}${parts[parts.length - 1]?.[0] ?? ""}`.toUpperCase() || "?";
-}
-
 function AuthorAvatar({
   author,
   size = "md"
@@ -46,24 +41,119 @@ function AuthorAvatar({
   size?: "sm" | "md";
 }) {
   const name = displayName(author);
-  const initials = initialsFromName(name);
   const dim = size === "md" ? "h-10 w-10 text-body-sm" : "h-8 w-8 text-caption";
-  const inner =
-    author.imageUrl ? (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={author.imageUrl} alt="" className={`${dim} rounded-full object-cover ring-1 ring-line`} />
-    ) : (
-      <div
-        className={`flex shrink-0 items-center justify-center rounded-full bg-page-subtle font-bold text-ink ring-1 ring-line ${dim}`}
-      >
-        {initials}
-      </div>
-    );
 
   return (
-    <Link href={`/profile/${author.id}`} className="focus-ring shrink-0 rounded-full" title={name}>
-      {inner}
+    <Link href={`/profile/${author.profileSlug ?? author.id}`} className="focus-ring shrink-0 rounded-full" title={name}>
+      <Avatar imageUrl={author.imageUrl} name={name} className={dim} />
     </Link>
+  );
+}
+
+/** Groups a flat comment list by parentId (null = top-level) so a thread of arbitrary depth
+ * can be rendered recursively — the API already accepts any existing comment as a parent, so
+ * the only thing that was capping replies at one level was this component never looking past
+ * direct children. */
+function groupByParent(comments: CommentModalEntry[]): Map<string | null, CommentModalEntry[]> {
+  const map = new Map<string | null, CommentModalEntry[]>();
+  for (const comment of comments) {
+    const key = comment.parentId;
+    const bucket = map.get(key);
+    if (bucket) bucket.push(comment);
+    else map.set(key, [comment]);
+  }
+  return map;
+}
+
+/** Indentation stops growing past this depth (Reddit-style) so a long reply chain doesn't
+ * squeeze the thread into a sliver on narrower screens — replies keep nesting, just without
+ * further visual indent beyond this point. */
+const MAX_INDENT_DEPTH = 4;
+
+type ThreadProps = {
+  comment: CommentModalEntry;
+  childrenByParent: Map<string | null, CommentModalEntry[]>;
+  depth: number;
+  meAvatar: ReactNode;
+  replyDrafts: Record<string, string>;
+  replyOpenByComment: Record<string, boolean>;
+  onToggleReply?: (commentId: string) => void;
+  onReplyDraftChange?: (commentId: string, value: string) => void;
+  onSubmitReply?: (parentId: string) => void;
+};
+
+function CommentThread({
+  comment,
+  childrenByParent,
+  depth,
+  meAvatar,
+  replyDrafts,
+  replyOpenByComment,
+  onToggleReply,
+  onReplyDraftChange,
+  onSubmitReply
+}: ThreadProps) {
+  const replies = childrenByParent.get(comment.id) ?? [];
+  const nextDepth = Math.min(depth + 1, MAX_INDENT_DEPTH);
+
+  return (
+    <div className={depth > 0 ? "border-l-2 border-line pl-3" : ""}>
+      <div className="flex gap-2.5">
+        <AuthorAvatar author={comment.author} size={depth > 0 ? "sm" : "md"} />
+        <div className="min-w-0 flex-1">
+          <p className="text-meta text-ink-secondary">
+            <span className="font-bold text-ink">{displayName(comment.author)}</span>
+            <span className="text-ink-secondary"> · {roleTag(comment.author.role)}</span>
+          </p>
+          <TranslatableText text={comment.body} className="mt-0.5 whitespace-pre-wrap text-body-sm leading-relaxed text-ink" />
+
+          {onToggleReply ? (
+            <button
+              type="button"
+              className="focus-ring mt-1.5 text-meta font-bold text-brand-600 hover:text-brand-700 hover:underline"
+              onClick={() => onToggleReply(comment.id)}
+            >
+              Reply
+            </button>
+          ) : null}
+
+          {replyOpenByComment[comment.id] && onReplyDraftChange && onSubmitReply ? (
+            <div className="mt-2 flex items-center gap-2">
+              <div className="hidden shrink-0 sm:block">{meAvatar}</div>
+              <input
+                className="input-app min-h-0 flex-1"
+                placeholder="Write a reply..."
+                value={replyDrafts[comment.id] || ""}
+                onChange={(e) => onReplyDraftChange(comment.id, e.target.value)}
+                aria-label="Write a reply"
+              />
+              <Button type="button" variant="secondary" onClick={() => onSubmitReply(comment.id)}>
+                Reply
+              </Button>
+            </div>
+          ) : null}
+
+          {replies.length > 0 ? (
+            <div className="mt-3 space-y-3">
+              {replies.map((reply) => (
+                <CommentThread
+                  key={reply.id}
+                  comment={reply}
+                  childrenByParent={childrenByParent}
+                  depth={nextDepth}
+                  meAvatar={meAvatar}
+                  replyDrafts={replyDrafts}
+                  replyOpenByComment={replyOpenByComment}
+                  onToggleReply={onToggleReply}
+                  onReplyDraftChange={onReplyDraftChange}
+                  onSubmitReply={onSubmitReply}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -133,20 +223,7 @@ export function CommentsModal({
 
   if (!open) return null;
 
-  const meInitials = initialsFromName(currentUserDisplayName || "You");
-  const meAvatar =
-    currentUserImageUrl ? (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={currentUserImageUrl}
-        alt=""
-        className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-line"
-      />
-    ) : (
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-page-subtle text-caption font-bold text-ink ring-1 ring-line">
-        {meInitials}
-      </div>
-    );
+  const meAvatar = <Avatar imageUrl={currentUserImageUrl} name={currentUserDisplayName || "You"} className="h-9 w-9 text-caption" />;
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4">
@@ -193,7 +270,7 @@ export function CommentsModal({
                       <span className="font-bold text-ink">{displayName(comment.author)}</span>
                       <span className="text-ink-secondary"> · {roleTag(comment.author.role)}</span>
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-body-sm leading-relaxed text-ink">{comment.body}</p>
+                    <TranslatableText text={comment.body} className="mt-1 whitespace-pre-wrap text-body-sm leading-relaxed text-ink" />
                   </div>
                 </li>
               ))}
@@ -203,70 +280,28 @@ export function CommentsModal({
             </ul>
           ) : (
             <div className="space-y-4">
-              {comments
-                .filter((c) => !c.parentId)
-                .map((comment) => {
-                  const replies = comments.filter((item) => item.parentId === comment.id);
-                  return (
-                    <div key={comment.id} className="border-b border-line pb-4 last:border-0">
-                      <div className="flex gap-3">
-                        <AuthorAvatar author={comment.author} />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-meta text-ink-secondary">
-                            <span className="font-bold text-ink">{displayName(comment.author)}</span>
-                            <span className="text-ink-secondary"> · {roleTag(comment.author.role)}</span>
-                          </p>
-                          <p className="mt-1 whitespace-pre-wrap text-body-sm leading-relaxed text-ink">{comment.body}</p>
-                          {onToggleReply ? (
-                            <button
-                              type="button"
-                              className="focus-ring mt-2 text-meta font-bold text-brand-600 hover:text-brand-700 hover:underline"
-                              onClick={() => onToggleReply(comment.id)}
-                            >
-                              Post
-                            </button>
-                          ) : null}
-
-                          {replyOpenByComment[comment.id] && onReplyDraftChange && onSubmitReply ? (
-                            <div className="mt-2 flex items-center gap-2">
-                              <div className="hidden shrink-0 sm:block">{meAvatar}</div>
-                              <input
-                                className="input-app min-h-0 flex-1"
-                                placeholder="Write a message..."
-                                value={replyDrafts[comment.id] || ""}
-                                onChange={(e) => onReplyDraftChange(comment.id, e.target.value)}
-                                aria-label="Write a message"
-                              />
-                              <Button type="button" variant="secondary" onClick={() => onSubmitReply(comment.id)}>
-                                Post
-                              </Button>
-                            </div>
-                          ) : null}
-
-                          {replies.length > 0 ? (
-                            <ul className="mt-3 space-y-3 border-l-2 border-line pl-3">
-                              {replies.map((reply) => (
-                                <li key={reply.id} className="flex gap-2">
-                                  <AuthorAvatar author={reply.author} size="sm" />
-                                  <div className="min-w-0 flex-1">
-                                    <p className="text-meta text-ink-secondary">
-                                      <span className="font-bold text-ink">{displayName(reply.author)}</span>
-                                      <span className="text-ink-secondary"> · {roleTag(reply.author.role)}</span>
-                                    </p>
-                                    <p className="mt-0.5 whitespace-pre-wrap text-body-sm text-ink">{reply.body}</p>
-                                  </div>
-                                </li>
-                              ))}
-                            </ul>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              {comments.filter((c) => !c.parentId).length === 0 ? (
-                <p className="py-6 text-center text-meta text-ink-secondary">No comments yet. Start the conversation.</p>
-              ) : null}
+              {(() => {
+                const childrenByParent = groupByParent(comments);
+                const topLevel = childrenByParent.get(null) ?? [];
+                if (topLevel.length === 0) {
+                  return <p className="py-6 text-center text-meta text-ink-secondary">No comments yet. Start the conversation.</p>;
+                }
+                return topLevel.map((comment) => (
+                  <div key={comment.id} className="border-b border-line pb-4 last:border-0">
+                    <CommentThread
+                      comment={comment}
+                      childrenByParent={childrenByParent}
+                      depth={0}
+                      meAvatar={meAvatar}
+                      replyDrafts={replyDrafts}
+                      replyOpenByComment={replyOpenByComment}
+                      onToggleReply={onToggleReply}
+                      onReplyDraftChange={onReplyDraftChange}
+                      onSubmitReply={onSubmitReply}
+                    />
+                  </div>
+                ));
+              })()}
             </div>
           )}
         </div>

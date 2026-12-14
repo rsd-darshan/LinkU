@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { StateMessage } from "@/components/ui/state-message";
+import { Avatar } from "@/components/ui/avatar";
 
 type StudentRow = {
-  user: { id: string; email: string };
+  user: { id: string; email: string; imageUrl?: string | null; profileSlug?: string | null };
   fullName: string;
   country: string;
   intendedMajor: string;
@@ -14,24 +15,36 @@ type StudentRow = {
   bio: string | null;
 };
 
+type ConnectionUser = {
+  id: string;
+  imageUrl?: string | null;
+  profileSlug?: string | null;
+  studentProfile: { fullName: string; intendedMajor: string; country: string } | null;
+  mentorProfile: { fullName: string; major: string; country: string } | null;
+};
+
 type ConnectionRow = {
   id: string;
   requesterId: string;
   receiverId: string;
   status: "PENDING" | "ACCEPTED" | "DECLINED";
-  requester: {
-    id: string;
-    studentProfile: { fullName: string; intendedMajor: string; country: string } | null;
-  };
-  receiver: {
-    id: string;
-    studentProfile: { fullName: string; intendedMajor: string; country: string } | null;
-  };
+  requester: ConnectionUser;
+  receiver: ConnectionUser;
 };
 
 type CurrentUser = {
   id: string;
 };
+
+function connectionDisplayName(user: ConnectionUser) {
+  return user.studentProfile?.fullName || user.mentorProfile?.fullName || "User";
+}
+
+function connectionSubtitle(user: ConnectionUser) {
+  if (user.studentProfile) return [user.studentProfile.intendedMajor, user.studentProfile.country].filter(Boolean).join(" · ");
+  if (user.mentorProfile) return [user.mentorProfile.major, user.mentorProfile.country].filter(Boolean).join(" · ");
+  return "";
+}
 
 export function NetworkingClient() {
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
@@ -103,12 +116,18 @@ export function NetworkingClient() {
     });
     return map;
   }, [connections, currentUser?.id]);
+
   const incomingPending = useMemo(
     () =>
       connections.filter(
         (connection) => connection.status === "PENDING" && connection.receiverId === currentUser?.id
       ),
     [connections, currentUser?.id]
+  );
+
+  const myConnections = useMemo(
+    () => connections.filter((connection) => connection.status === "ACCEPTED"),
+    [connections]
   );
 
   async function sendRequest(receiverId: string) {
@@ -147,182 +166,225 @@ export function NetworkingClient() {
     <div className="page-content space-y-5">
       {loading ? (
         <div className="space-y-4">
-          <div className="card-app h-24 animate-pulse rounded-card bg-slate-100" />
+          <div className="card-app-section h-24 animate-pulse bg-page-subtle" />
           <div className="grid gap-3 md:grid-cols-2">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="card-app h-32 animate-pulse rounded-card bg-slate-100" />
+              <div key={i} className="card-app-section h-32 animate-pulse bg-page-subtle" />
             ))}
           </div>
         </div>
       ) : null}
-      {error && !loading ? (
-        <StateMessage variant="error" title="Couldn't load connections" description={error} />
-      ) : null}
+      {error && !loading ? <StateMessage variant="error" title="Something went wrong" description={error} /> : null}
       {!loading ? (
-      <>
-      <section className="card-app" aria-labelledby="filters-heading">
-        <h2 id="filters-heading" className="text-title-sm text-slate-900">Find people</h2>
-        <p className="mt-1 text-caption text-slate-500">Filter by major, country, or target university.</p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <div>
-            <label htmlFor="networking-major" className="mb-1.5 block text-body-sm font-medium text-slate-700">Major</label>
-            <input
-              id="networking-major"
-              className="input-app"
-              placeholder="e.g. Computer Science"
-              value={major}
-              onChange={(e) => setMajor(e.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="networking-country" className="mb-1.5 block text-body-sm font-medium text-slate-700">Country</label>
-            <input
-              id="networking-country"
-              className="input-app"
-              placeholder="e.g. United States"
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="networking-university" className="mb-1.5 block text-body-sm font-medium text-slate-700">Target university</label>
-            <input
-              id="networking-university"
-              className="input-app"
-              placeholder="e.g. MIT"
-              value={targetUniversity}
-              onChange={(e) => setTargetUniversity(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="mt-4">
-          <Button type="button" onClick={() => void applyFilters()}>
-            Apply filters
-          </Button>
-        </div>
-      </section>
-
-      <section className="space-y-4" aria-labelledby="discover-heading">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="discover-heading" className="text-title-sm text-slate-900">Discover students</h2>
-          <span className="text-caption text-slate-500">
-            {students.filter((s) => s.user.id !== currentUser?.id).length} result{students.filter((s) => s.user.id !== currentUser?.id).length !== 1 ? "s" : ""}
-          </span>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {students
-            .filter((student) => student.user.id !== currentUser?.id)
-            .map((student) => {
-              const connection = connectionMap.get(student.user.id);
-              const isIncomingPending =
-                connection?.status === "PENDING" && connection.receiverId === currentUser?.id;
-              return (
-                <article key={student.user.id} className="card-app flex flex-col transition-shadow duration-normal hover:shadow-card-hover">
-                  <div className="flex gap-4">
-                    <Link href={`/profile/${student.user.id}`} className="flex-shrink-0 rounded-full ring-2 ring-transparent focus-visible:ring-brand-500 focus-visible:ring-offset-2">
-                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-xl font-bold text-white shadow-sm">
-                        {student.fullName.charAt(0).toUpperCase()}
-                      </span>
-                    </Link>
-                    <div className="min-w-0 flex-1">
-                      <Link href={`/profile/${student.user.id}`} className="text-body font-semibold text-slate-900 hover:text-brand-600 transition">
-                        {student.fullName}
+        <>
+          {/* My connections */}
+          <section className="card-app-section" aria-labelledby="my-connections-heading">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="my-connections-heading" className="text-title-sm font-bold text-ink">
+                My connections
+              </h2>
+              <span className="chip-app min-h-0 px-2.5 py-1">{myConnections.length}</span>
+            </div>
+            {myConnections.length === 0 ? (
+              <p className="mt-3 text-body-sm text-ink-secondary">
+                No connections yet — send a request to someone below to start building your network.
+              </p>
+            ) : (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {myConnections.map((connection) => {
+                  const other = connection.requesterId === currentUser?.id ? connection.receiver : connection.requester;
+                  const name = connectionDisplayName(other);
+                  return (
+                    <div
+                      key={connection.id}
+                      className="flex items-center gap-3 rounded-2xl border border-line bg-page-subtle p-3"
+                    >
+                      <Link href={`/profile/${other.profileSlug ?? other.id}`} className="focus-ring shrink-0 rounded-full">
+                        <Avatar imageUrl={other.imageUrl} name={name} className="h-11 w-11 text-body-sm" />
                       </Link>
-                      <p className="mt-1 text-body-sm text-slate-600">
-                        {student.intendedMajor} · {student.country}
-                      </p>
-                      {student.targetUniversities.length > 0 && (
-                        <p className="mt-1 text-caption text-slate-500 line-clamp-1">{student.targetUniversities.join(", ")}</p>
-                      )}
-                      {student.bio ? (
-                        <p className="mt-2 text-body-sm text-slate-700 line-clamp-2">{student.bio}</p>
-                      ) : null}
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={`/profile/${other.profileSlug ?? other.id}`}
+                          className="block truncate text-body-sm font-semibold text-ink hover:text-brand-600"
+                        >
+                          {name}
+                        </Link>
+                        <p className="truncate text-caption text-ink-secondary">{connectionSubtitle(other)}</p>
+                      </div>
+                      <Link href={`/messages?userId=${other.id}`}>
+                        <Button type="button" variant="secondary" className="!min-h-0 !px-3 !py-1.5 !text-caption">
+                          Message
+                        </Button>
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Pending requests */}
+          <section className="card-app-section" aria-labelledby="pending-heading">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="pending-heading" className="text-title-sm font-bold text-ink">
+                Pending requests
+              </h2>
+              {incomingPending.length > 0 && (
+                <span className="chip-app min-h-0 border-amber-200 bg-amber-50 px-2.5 py-1 text-amber-700">
+                  {incomingPending.length} new
+                </span>
+              )}
+            </div>
+            <div className="mt-4 space-y-2.5">
+              {incomingPending.map((connection) => {
+                const name = connectionDisplayName(connection.requester);
+                return (
+                  <div
+                    key={connection.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-page-subtle p-3.5"
+                  >
+                    <Link href={`/profile/${connection.requester.profileSlug ?? connection.requesterId}`} className="flex min-w-0 flex-1 items-center gap-3">
+                      <Avatar imageUrl={connection.requester.imageUrl} name={name} className="h-11 w-11 text-body-sm" />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-ink hover:text-brand-600">{name}</p>
+                        <p className="truncate text-caption text-ink-secondary">{connectionSubtitle(connection.requester) || "Wants to connect with you"}</p>
+                      </div>
+                    </Link>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button type="button" onClick={() => void respond(connection.id, "ACCEPTED")}>
+                        Accept
+                      </Button>
+                      <Button type="button" variant="secondary" onClick={() => void respond(connection.id, "DECLINED")}>
+                        Decline
+                      </Button>
                     </div>
                   </div>
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-                    {!connection ? (
-                      <Button type="button" onClick={() => void sendRequest(student.user.id)}>
-                        Connect
-                      </Button>
-                    ) : connection.status === "ACCEPTED" ? (
-                      <>
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-body-sm font-medium text-emerald-800">
-                          <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden /> Connected
-                        </span>
-                        <Link href={`/messages?userId=${student.user.id}`}>
-                          <Button type="button" variant="secondary">Message</Button>
-                        </Link>
-                      </>
-                    ) : isIncomingPending ? (
-                      <>
-                        <Button type="button" onClick={() => void respond(connection.id, "ACCEPTED")}>
-                          Accept
-                        </Button>
-                        <Button type="button" variant="secondary" onClick={() => void respond(connection.id, "DECLINED")}>
-                          Decline
-                        </Button>
-                      </>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-body-sm font-medium text-amber-800">
-                        <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" aria-hidden /> Request pending
-                      </span>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-        </div>
-        {students.filter((student) => student.user.id !== currentUser?.id).length === 0 ? (
-          <div className="card-app py-12">
-            <StateMessage variant="empty" title="No students found" description="Try adjusting your filters or check back later." />
-          </div>
-        ) : null}
-      </section>
-
-      <section className="card-app" aria-labelledby="pending-heading">
-        <h2 id="pending-heading" className="text-title-sm text-slate-900">Pending connection requests</h2>
-        <p className="mt-1 text-caption text-slate-500">Accept or decline requests from people who want to connect.</p>
-        <div className="mt-4 space-y-3">
-          {incomingPending.map((connection) => {
-            const requesterName = connection.requester.studentProfile?.fullName || "User";
-            const major = connection.requester.studentProfile?.intendedMajor || "";
-            const country = connection.requester.studentProfile?.country || "";
-            return (
-              <article
-                key={connection.id}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-slate-200/50 bg-white/65 p-4 transition hover:bg-white/85 backdrop-blur-sm"
-              >
-                <Link href={`/profile/${connection.requesterId}`} className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-base font-bold text-white shadow-sm">
-                    {requesterName.charAt(0).toUpperCase()}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-medium text-slate-900 hover:text-brand-600 transition">{requesterName}</p>
-                    <p className="text-caption text-slate-500">
-                      {[major, country].filter(Boolean).join(" · ") || "Wants to connect with you"}
-                    </p>
-                  </div>
-                </Link>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button type="button" onClick={() => void respond(connection.id, "ACCEPTED")}>
-                    Accept
-                  </Button>
-                  <Button type="button" variant="secondary" onClick={() => void respond(connection.id, "DECLINED")}>
-                    Decline
-                  </Button>
-                </div>
-              </article>
-            );
-          })}
-          {incomingPending.length === 0 ? (
-            <div className="rounded-card border border-dashed border-slate-200 bg-slate-50/50 py-10 text-center">
-              <p className="text-body-sm text-slate-600">No pending requests right now.</p>
-              <p className="mt-1 text-caption text-slate-500">When someone sends you a request, it will appear here.</p>
+                );
+              })}
+              {incomingPending.length === 0 ? (
+                <p className="text-body-sm text-ink-secondary">No pending requests right now.</p>
+              ) : null}
             </div>
-          ) : null}
-        </div>
-      </section>
-      </>
+          </section>
+
+          {/* Filters */}
+          <section className="card-app-section" aria-labelledby="filters-heading">
+            <h2 id="filters-heading" className="text-title-sm font-bold text-ink">Find people</h2>
+            <p className="mt-1 text-caption text-ink-secondary">Filter by major, country, or target university.</p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              <div>
+                <label htmlFor="networking-major" className="mb-1.5 block text-body-sm font-medium text-ink">Major</label>
+                <input
+                  id="networking-major"
+                  className="input-app"
+                  placeholder="e.g. Computer Science"
+                  value={major}
+                  onChange={(e) => setMajor(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="networking-country" className="mb-1.5 block text-body-sm font-medium text-ink">Country</label>
+                <input
+                  id="networking-country"
+                  className="input-app"
+                  placeholder="e.g. United States"
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="networking-university" className="mb-1.5 block text-body-sm font-medium text-ink">Target university</label>
+                <input
+                  id="networking-university"
+                  className="input-app"
+                  placeholder="e.g. MIT"
+                  value={targetUniversity}
+                  onChange={(e) => setTargetUniversity(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="mt-4">
+              <Button type="button" onClick={() => void applyFilters()}>
+                Apply filters
+              </Button>
+            </div>
+          </section>
+
+          {/* Discover students */}
+          <section className="space-y-4" aria-labelledby="discover-heading">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <h2 id="discover-heading" className="text-title-sm font-bold text-ink">Discover students</h2>
+              <span className="text-caption text-ink-secondary">
+                {students.filter((s) => s.user.id !== currentUser?.id).length} result{students.filter((s) => s.user.id !== currentUser?.id).length !== 1 ? "s" : ""}
+              </span>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {students
+                .filter((student) => student.user.id !== currentUser?.id)
+                .map((student) => {
+                  const connection = connectionMap.get(student.user.id);
+                  const isIncomingPending = connection?.status === "PENDING" && connection.receiverId === currentUser?.id;
+                  return (
+                    <article key={student.user.id} className="card-app-section flex flex-col">
+                      <div className="flex gap-4">
+                        <Link href={`/profile/${student.user.profileSlug ?? student.user.id}`} className="focus-ring shrink-0 rounded-full">
+                          <Avatar imageUrl={student.user.imageUrl} name={student.fullName} className="h-14 w-14 text-xl" />
+                        </Link>
+                        <div className="min-w-0 flex-1">
+                          <Link href={`/profile/${student.user.profileSlug ?? student.user.id}`} className="text-body font-semibold text-ink hover:text-brand-600 transition">
+                            {student.fullName}
+                          </Link>
+                          <p className="mt-1 text-body-sm text-ink-secondary">
+                            {student.intendedMajor} · {student.country}
+                          </p>
+                          {student.targetUniversities.length > 0 && (
+                            <p className="mt-1 text-caption text-ink-secondary line-clamp-1">{student.targetUniversities.join(", ")}</p>
+                          )}
+                          {student.bio ? (
+                            <p className="mt-2 text-body-sm text-ink line-clamp-2">{student.bio}</p>
+                          ) : null}
+                        </div>
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+                        {!connection ? (
+                          <Button type="button" onClick={() => void sendRequest(student.user.id)}>
+                            Connect
+                          </Button>
+                        ) : connection.status === "ACCEPTED" ? (
+                          <>
+                            <span className="chip-app min-h-0 border-emerald-200 bg-emerald-50 px-3 py-1.5 text-emerald-700">
+                              <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden /> Connected
+                            </span>
+                            <Link href={`/messages?userId=${student.user.id}`}>
+                              <Button type="button" variant="secondary">Message</Button>
+                            </Link>
+                          </>
+                        ) : isIncomingPending ? (
+                          <>
+                            <Button type="button" onClick={() => void respond(connection.id, "ACCEPTED")}>
+                              Accept
+                            </Button>
+                            <Button type="button" variant="secondary" onClick={() => void respond(connection.id, "DECLINED")}>
+                              Decline
+                            </Button>
+                          </>
+                        ) : connection.status === "DECLINED" ? (
+                          <span className="chip-app min-h-0 border-red-200 bg-red-50 px-3.5 py-2 text-red-700">Declined</span>
+                        ) : (
+                          <span className="chip-app min-h-0 border-amber-200 bg-amber-50 px-3.5 py-2 text-amber-700">Request pending</span>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+            </div>
+            {students.filter((student) => student.user.id !== currentUser?.id).length === 0 ? (
+              <div className="card-app-section py-12">
+                <StateMessage variant="empty" title="No students found" description="Try adjusting your filters or check back later." />
+              </div>
+            ) : null}
+          </section>
+        </>
       ) : null}
     </div>
   );

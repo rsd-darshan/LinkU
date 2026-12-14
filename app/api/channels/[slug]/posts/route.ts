@@ -27,6 +27,7 @@ export async function GET(
           select: {
             id: true,
             role: true,
+            imageUrl: true,
             studentProfile: { select: { fullName: true } },
             mentorProfile: { select: { fullName: true } }
           }

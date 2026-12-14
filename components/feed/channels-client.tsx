@@ -24,6 +24,8 @@ type ChannelPost = {
   body: string;
   mediaUrls?: string[];
   upvotes?: number;
+  shareCount?: number;
+  commentCount?: number;
   hasUpvoted?: boolean;
   createdAt: string;
   channel: {
@@ -110,7 +112,6 @@ export function ChannelsClient() {
   const [currentUserDisplayName, setCurrentUserDisplayName] = useState("");
   const [commentsByPost, setCommentsByPost] = useState<Record<string, ChannelComment[]>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
-  const [shareCountByPost, setShareCountByPost] = useState<Record<string, number>>({});
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [sharePostId, setSharePostId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -227,6 +228,8 @@ export function ChannelsClient() {
         body: string;
         mediaUrls?: string[];
         upvotes?: number;
+        shareCount?: number;
+        commentCount?: number;
         hasUpvoted?: boolean;
         createdAt: string;
         channel: ChannelPost["channel"] | null;
@@ -244,6 +247,8 @@ export function ChannelsClient() {
           body: post.body,
           mediaUrls: Array.isArray(post.mediaUrls) ? post.mediaUrls : [],
           upvotes: typeof post.upvotes === "number" ? post.upvotes : 0,
+          shareCount: typeof post.shareCount === "number" ? post.shareCount : 0,
+          commentCount: typeof post.commentCount === "number" ? post.commentCount : 0,
           hasUpvoted: Boolean(post.hasUpvoted),
           createdAt: post.createdAt,
           channel: post.channel as ChannelPost["channel"],
@@ -334,7 +339,7 @@ export function ChannelsClient() {
       const response = await fetch(`/api/feed/${sharePostId}/share`, { method: "POST" });
       const data = (await response.json()) as { post?: { id: string; shareCount: number }; error?: string };
       if (!response.ok || !data.post) throw new Error(data.error || "Failed to share");
-      setShareCountByPost((prev) => ({ ...prev, [sharePostId]: data.post!.shareCount }));
+      setPosts((prev) => prev.map((post) => (post.id === sharePostId ? { ...post, shareCount: data.post!.shareCount } : post)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to share post");
     }
@@ -618,8 +623,8 @@ export function ChannelsClient() {
                 <div className="mt-4 w-full border-t border-line/70 pt-3">
                   <PostActionBar
                     upvotes={post.upvotes || 0}
-                    commentCount={commentsByPost[post.id]?.length || 0}
-                    shareCount={shareCountByPost[post.id] || 0}
+                    commentCount={commentsByPost[post.id]?.length ?? post.commentCount ?? 0}
+                    shareCount={post.shareCount || 0}
                     hasUpvoted={Boolean(post.hasUpvoted)}
                     commentsPanelOpen={commentModalPostId === post.id}
                     onUpvote={() => void upvotePost(post.id)}

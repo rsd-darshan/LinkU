@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { clerkImageUrlByClerkId, clerkImageUrlForUser } from "@/lib/clerk-user-images";
 import { badRequest, handleApiError, ok } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { sanitizeText } from "@/lib/sanitize";
@@ -8,29 +7,12 @@ import { commentCreateSchema } from "@/lib/validation";
 
 const commentAuthorSelect = {
   id: true,
-  clerkId: true,
   role: true,
+  imageUrl: true,
+  profileSlug: true,
   studentProfile: { select: { fullName: true } },
   mentorProfile: { select: { fullName: true } }
 } as const;
-
-type AuthorRow = {
-  id: string;
-  clerkId: string;
-  role: "STUDENT" | "MENTOR" | "ADMIN";
-  studentProfile: { fullName: string } | null;
-  mentorProfile: { fullName: string } | null;
-};
-
-function publicAuthor(author: AuthorRow, imageUrl: string | null) {
-  return {
-    id: author.id,
-    role: author.role,
-    studentProfile: author.studentProfile,
-    mentorProfile: author.mentorProfile,
-    imageUrl
-  };
-}
 
 export async function GET(_req: NextRequest, context: { params: Promise<{ postId: string }> }) {
   try {
@@ -48,18 +30,7 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ postId
       take: 200
     });
 
-    let images = new Map<string, string | null>();
-    try {
-      images = await clerkImageUrlByClerkId(comments.map((c) => c.author.clerkId));
-    } catch {
-      images = new Map();
-    }
-    const publicComments = comments.map((c) => ({
-      ...c,
-      author: publicAuthor(c.author, images.get(c.author.clerkId) ?? null)
-    }));
-
-    return ok({ comments: publicComments });
+    return ok({ comments });
   } catch (error) {
     return handleApiError(error);
   }
@@ -96,18 +67,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ postId
       }
     });
 
-    let imageUrl: string | null = null;
-    try {
-      imageUrl = await clerkImageUrlForUser(comment.author.clerkId);
-    } catch {
-      imageUrl = null;
-    }
-    const publicComment = {
-      ...comment,
-      author: publicAuthor(comment.author, imageUrl)
-    };
-
-    return ok({ comment: publicComment }, 201);
+    return ok({ comment }, 201);
   } catch (error) {
     return handleApiError(error);
   }

@@ -2,12 +2,12 @@ import { NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { badRequest, handleApiError, ok } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
+import { channelJoinSchema } from "@/lib/validation";
 
 export async function POST(req: NextRequest) {
   try {
     const currentUser = await requireUser();
-    const { channelId } = (await req.json()) as { channelId?: string };
-    if (!channelId) return badRequest("channelId is required");
+    const { channelId } = channelJoinSchema.parse(await req.json());
 
     const channel = await prisma.channel.findUnique({
       where: { id: channelId },
