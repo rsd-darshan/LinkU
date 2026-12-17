@@ -27,6 +27,8 @@ export async function GET(req: NextRequest) {
         id: true,
         role: true,
         email: true,
+        imageUrl: true,
+        profileSlug: true,
         studentProfile: { select: { fullName: true } },
         mentorProfile: { select: { fullName: true } }
       },
@@ -37,6 +39,8 @@ export async function GET(req: NextRequest) {
     const peopleList = people.map((u) => ({
       id: u.id,
       role: u.role,
+      imageUrl: u.imageUrl,
+      profileSlug: u.profileSlug,
       name:
         u.studentProfile?.fullName ||
         u.mentorProfile?.fullName ||
@@ -80,6 +84,7 @@ export async function GET(req: NextRequest) {
           select: {
             id: true,
             role: true,
+            imageUrl: true,
             studentProfile: { select: { fullName: true } },
             mentorProfile: { select: { fullName: true } }
           }

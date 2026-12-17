@@ -4,17 +4,19 @@ import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { getCurrentDbUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-async function getUserProfile(userId: string) {
+async function getUserProfile(slug: string) {
   try {
     const currentUser = await getCurrentDbUser();
 
     const user = await prisma.user.findUnique({
-      where: { id: userId },
+      where: { profileSlug: slug },
       select: {
         id: true,
         email: true,
         role: true,
         createdAt: true,
+        imageUrl: true,
+        profileSlug: true,
         studentProfile: true,
         mentorProfile: true,
         _count: {
@@ -28,6 +30,7 @@ async function getUserProfile(userId: string) {
     });
 
     if (!user) return null;
+    const userId = user.id;
 
     let connectionStatus: "NONE" | "PENDING" | "ACCEPTED" | "DECLINED" | "SELF" = "NONE";
     if (currentUser) {
@@ -92,6 +95,8 @@ async function getUserProfile(userId: string) {
       email: user.email,
       role: user.role,
       createdAt: user.createdAt.toISOString(),
+      imageUrl: user.imageUrl,
+      profileSlug: user.profileSlug,
       studentProfile: student,
       mentorProfile: mentor,
       connectionStatus,
@@ -115,10 +120,10 @@ async function getUserProfile(userId: string) {
 export default async function UserProfilePage({
   params
 }: {
-  params: Promise<{ userId: string }>;
+  params: Promise<{ slug: string }>;
 }) {
-  const { userId } = await params;
-  const user = await getUserProfile(userId);
+  const { slug } = await params;
+  const user = await getUserProfile(slug);
 
   if (!user) {
     notFound();
@@ -137,7 +142,7 @@ export default async function UserProfilePage({
           { label: displayName }
         ]}
       />
-      <UserProfileClient userId={userId} initialData={user} />
+      <UserProfileClient userId={user.id} initialData={user} />
     </section>
   );
 }

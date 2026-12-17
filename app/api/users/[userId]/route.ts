@@ -20,6 +20,7 @@ export async function GET(
         email: true,
         role: true,
         createdAt: true,
+        imageUrl: true,
         studentProfile: true,
         mentorProfile: true,
         _count: {

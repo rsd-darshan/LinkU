@@ -6,11 +6,14 @@ import { useCallback, useEffect, useState } from "react";
 import { StateMessage } from "@/components/ui/state-message";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Avatar } from "@/components/ui/avatar";
 
 type SearchPerson = {
   id: string;
   role: "STUDENT" | "MENTOR" | "ADMIN";
   name: string;
+  imageUrl?: string | null;
+  profileSlug?: string | null;
 };
 
 type SearchChannel = {
@@ -52,15 +55,6 @@ function SearchIcon() {
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function UserIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <circle cx="12" cy="8" r="3.5" />
-      <path d="M4 20c1.5-3.3 4.5-5 8-5s6.5 1.7 8 5" strokeLinecap="round" />
     </svg>
   );
 }
@@ -182,7 +176,7 @@ export function GlobalSearchClient({ query }: Props) {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-500">
             <SearchIcon />
           </div>
-          <h2 className="mt-4 text-title-sm text-slate-900">Search LinkU</h2>
+          <h2 className="mt-4 text-title-sm text-slate-900">Search Conitibi</h2>
           <p className="mt-2 max-w-sm mx-auto text-body-sm text-slate-600">
             Use the search bar above to find people (mentors and students), posts, and channels.
           </p>
@@ -223,12 +217,10 @@ export function GlobalSearchClient({ query }: Props) {
                 people.map((person) => (
                   <li key={person.id}>
                     <Link
-                      href={`/profile/${person.id}`}
+                      href={`/profile/${person.profileSlug ?? person.id}`}
                       className="focus-ring flex items-center gap-3 rounded-input border border-slate-200 bg-white p-3 transition hover:border-slate-300 hover:bg-slate-50"
                     >
-                      <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
-                        <UserIcon />
-                      </span>
+                      <Avatar imageUrl={person.imageUrl} name={person.name} className="h-10 w-10 text-sm" />
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-slate-900">{person.name}</p>
                         <span
@@ -264,10 +256,21 @@ export function GlobalSearchClient({ query }: Props) {
                 <p className="text-body-sm text-slate-500">No matching posts.</p>
               ) : (
                 posts.map((post) => (
-                  <Link
+                  // A real <Link> can't wrap another <Link> (the channel chip below) without
+                  // producing nested <a> tags, which is invalid HTML and throws a hydration
+                  // error — so the card itself navigates via a click handler instead.
+                  <div
                     key={post.id}
-                    href={`/post/${post.id}`}
-                    className="focus-ring block rounded-card border border-slate-200 bg-white p-4 transition hover:shadow-card-hover"
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => router.push(`/post/${post.id}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        router.push(`/post/${post.id}`);
+                      }
+                    }}
+                    className="focus-ring block cursor-pointer rounded-card border border-slate-200 bg-white p-4 transition hover:shadow-card-hover"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-body font-semibold text-slate-900">{post.title}</span>
@@ -294,7 +297,7 @@ export function GlobalSearchClient({ query }: Props) {
                         )}
                       </div>
                     )}
-                  </Link>
+                  </div>
                 ))
               )}
             </div>
