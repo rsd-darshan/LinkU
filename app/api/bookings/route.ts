@@ -1,11 +1,12 @@
 import { NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { badRequest, handleApiError, ok } from "@/lib/http";
+import { badRequest, handleApiError, ok, tooManyRequests } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { bookingCreateSchema } from "@/lib/validation";
 import { assertMentorAvailable, calculateBookingAmounts } from "@/services/booking";
 import { getStripeClient } from "@/services/stripe";
 import { getPublicAppUrl } from "@/lib/env";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const APP_URL = getPublicAppUrl();
 
@@ -31,6 +32,9 @@ export async function POST(req: NextRequest) {
   try {
     const currentUser = await requireUser();
     if (currentUser.role !== "STUDENT") return badRequest("Only students can create bookings");
+
+    const rl = checkRateLimit(`booking:${currentUser.id}`, 10, 10 * 60_000);
+    if (!rl.allowed) return tooManyRequests(rl.retryAfterSeconds);
 
     const payload = bookingCreateSchema.parse(await req.json());
     const mentorProfile = await prisma.mentorProfile.findUnique({

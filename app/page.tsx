@@ -7,10 +7,7 @@ type HomePageProps = {
 export default async function HomePage({ searchParams }: HomePageProps) {
   const { post } = await searchParams;
   return (
-    <section className="min-h-0" aria-labelledby="feed-title">
-      <h1 id="feed-title" className="sr-only">
-        Home
-      </h1>
+    <section className="min-h-0" aria-label="Feed">
       <FeedClient initialPostId={post} />
     </section>
   );

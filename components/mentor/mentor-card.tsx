@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Avatar } from "@/components/ui/avatar";
 
 type MentorCardProps = {
   id: string;
@@ -10,6 +11,7 @@ type MentorCardProps = {
   rating: number;
   score?: number;
   verified?: boolean;
+  imageUrl?: string | null;
 };
 
 function StarIcon({ filled }: { filled: boolean }) {
@@ -25,19 +27,14 @@ function StarIcon({ filled }: { filled: boolean }) {
   );
 }
 
-export function MentorCard({ id, name, university, major, rateCents, rating, score, verified }: MentorCardProps) {
+export function MentorCard({ id, name, university, major, rateCents, rating, score, verified, imageUrl }: MentorCardProps) {
   const stars = Math.min(5, Math.max(0, Math.round(rating)));
   const rateDollars = (rateCents / 100).toFixed(0);
 
   return (
-    <article className="card-app flex flex-col transition-shadow duration-normal hover:shadow-card-hover">
+    <article className="card-app-section flex flex-col">
       <div className="flex gap-4">
-        <span
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-xl font-bold text-white shadow-sm"
-          aria-hidden
-        >
-          {name.charAt(0).toUpperCase()}
-        </span>
+        <Avatar imageUrl={imageUrl} name={name} className="h-14 w-14 text-xl" gradientClassName="from-amber-400 to-amber-600" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-title-sm text-slate-900">{name}</h3>

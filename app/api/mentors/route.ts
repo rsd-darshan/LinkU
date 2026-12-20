@@ -28,7 +28,8 @@ export async function GET(req: NextRequest) {
         major: true,
         hourlyRateCents: true,
         averageRating: true,
-        verificationBadge: true
+        verificationBadge: true,
+        user: { select: { imageUrl: true } }
       },
       orderBy: [{ verificationBadge: "desc" }, { averageRating: "desc" }],
       take: 50

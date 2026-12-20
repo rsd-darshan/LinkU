@@ -7,7 +7,7 @@ export default function MentorsPage() {
         <span className="route-badge">Guided sessions</span>
         <h1 id="mentors-title" className="page-title">Mentors</h1>
         <p className="page-description">
-          Filter by major, country, university, and hourly budget. Results are ranked by the LinkU matching engine.
+          Filter by major, country, university, and hourly budget. Results are ranked by the Conitibi matching engine.
         </p>
       </div>
       <MentorDiscoveryClient />

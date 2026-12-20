@@ -1,20 +1,38 @@
 import { NextRequest } from "next/server";
 import { requireUser, syncClerkRoleMetadata } from "@/lib/auth";
-import { badRequest, handleApiError, ok } from "@/lib/http";
+import { badRequest, handleApiError, ok, tooManyRequests } from "@/lib/http";
 import { sanitizeText } from "@/lib/sanitize";
 import { onboardingSchema } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { assignProfileSlug } from "@/lib/profile-slug";
 
 export async function POST(req: NextRequest) {
   try {
     const currentUser = await requireUser();
+    const rl = checkRateLimit(`onboarding:${currentUser.id}`, 10, 5 * 60_000);
+    if (!rl.allowed) return tooManyRequests(rl.retryAfterSeconds);
+
     const payload = onboardingSchema.parse(await req.json());
+
+    // First-time completion (no profile row yet) gets its placeholder email-prefix slug
+    // upgraded to a real name-based one. Re-submitting onboarding later (editing an existing
+    // profile) never touches the slug, so shared/bookmarked profile URLs stay stable.
+    const [existingStudentProfile, existingMentorProfile] = await Promise.all([
+      prisma.studentProfile.findUnique({ where: { userId: currentUser.id }, select: { id: true } }),
+      prisma.mentorProfile.findUnique({ where: { userId: currentUser.id }, select: { id: true } })
+    ]);
+    const isFirstCompletion = !existingStudentProfile && !existingMentorProfile;
 
     const updatedUser = await prisma.user.update({
       where: { id: currentUser.id },
       data: { role: payload.role }
     });
     await syncClerkRoleMetadata(updatedUser.clerkId, payload.role);
+
+    if (isFirstCompletion) {
+      await assignProfileSlug(currentUser.id, payload.fullName);
+    }
 
     if (payload.role === "STUDENT") {
       await prisma.mentorProfile.deleteMany({ where: { userId: currentUser.id } });

@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { requireUser } from "@/lib/auth";
-import { badRequest, handleApiError, ok } from "@/lib/http";
+import { badRequest, handleApiError, ok, tooManyRequests } from "@/lib/http";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const MAX_SIZE_BYTES = 20 * 1024 * 1024;
 const ALLOWED_MIME = new Set([
@@ -18,6 +19,9 @@ const ALLOWED_MIME = new Set([
 export async function POST(req: Request) {
   try {
     const currentUser = await requireUser();
+    const rl = checkRateLimit(`upload:${currentUser.id}`, 20, 10 * 60_000);
+    if (!rl.allowed) return tooManyRequests(rl.retryAfterSeconds);
+
     const formData = await req.formData();
     const file = formData.get("file");
     if (!(file instanceof File)) return badRequest("file is required");

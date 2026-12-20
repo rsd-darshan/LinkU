@@ -33,6 +33,7 @@ export async function GET(req: NextRequest) {
         ...(minRateCents ? { hourlyRateCents: { gte: minRateCents } } : {}),
         ...(maxRateCents ? { hourlyRateCents: { lte: maxRateCents } } : {})
       },
+      include: { user: { select: { imageUrl: true } } },
       orderBy: [{ verificationBadge: "desc" }, { averageRating: "desc" }]
     });
 

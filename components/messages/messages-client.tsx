@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChatWindow } from "@/components/messages/chat-window";
 import { useAgoraCall } from "@/components/calls/agora-call-provider";
 import { StateMessage } from "@/components/ui/state-message";
+import { Avatar } from "@/components/ui/avatar";
 
 type ThreadOption = {
   id: string;
   type: "direct";
   label: string;
   receiverId: string;
+  imageUrl?: string | null;
   lastMessageAt?: string;
   lastMessagePreview?: string;
   hasUnreadFromOther?: boolean;
@@ -91,8 +93,8 @@ function MessagesContent() {
             id: string;
             requesterId: string;
             receiverId: string;
-            requester: { id: string; studentProfile: { fullName: string } | null };
-            receiver: { id: string; studentProfile: { fullName: string } | null };
+            requester: { id: string; imageUrl?: string | null; studentProfile: { fullName: string } | null; mentorProfile: { fullName: string } | null };
+            receiver: { id: string; imageUrl?: string | null; studentProfile: { fullName: string } | null; mentorProfile: { fullName: string } | null };
           }>;
           error?: string;
         };
@@ -106,12 +108,13 @@ function MessagesContent() {
         const formattedThreads: ThreadOption[] = threadsData.acceptedConnections.map((conn) => {
           const isRequester = conn.requesterId === profile.user!.id;
           const otherUser = isRequester ? conn.receiver : conn.requester;
-          const fullName = otherUser.studentProfile?.fullName || "Unknown User";
+          const fullName = otherUser.studentProfile?.fullName || otherUser.mentorProfile?.fullName || "Unknown User";
           return {
             id: conn.id,
             type: "direct",
             label: fullName,
-            receiverId: otherUser.id
+            receiverId: otherUser.id,
+            imageUrl: otherUser.imageUrl
           };
         });
 
@@ -317,12 +320,7 @@ function MessagesContent() {
                       aria-pressed={isSelected}
                       className={`thread-item w-full text-left ${isSelected ? "active" : ""}`}
                     >
-                      <span
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-600 text-sm font-semibold text-white"
-                        aria-hidden
-                      >
-                        {thread.label.charAt(0).toUpperCase()}
-                      </span>
+                      <Avatar imageUrl={thread.imageUrl} name={thread.label} className="h-11 w-11 text-sm" gradientClassName="from-brand-500 to-brand-600" />
                       <span className="min-w-0 flex-1">
                         <span className={`block truncate text-body-sm ${isSelected ? "font-semibold text-slate-900" : "text-slate-700"}`}>
                           {thread.label}
@@ -346,7 +344,7 @@ function MessagesContent() {
           header={
             selectedThread
               ? {
-                  avatarLetter: selectedThread.label.charAt(0).toUpperCase(),
+                  imageUrl: selectedThread.imageUrl,
                   name: selectedThread.label,
                   onVideoCall: handleVideoCall,
                   isCallDisabled: isStartingCall

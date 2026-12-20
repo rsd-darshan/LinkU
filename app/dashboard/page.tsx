@@ -80,7 +80,7 @@ export default async function DashboardPage() {
             </Link>
           </li>
           <li>
-            <Link href="/linku-ai" className="focus-ring dashboard-quick-link inline-flex min-h-[44px] items-center rounded-input border border-slate-200 bg-white px-4 py-2 text-body-sm font-medium text-slate-800 transition hover:border-brand-300 hover:bg-brand-50">
+            <Link href="/conitibi-ai" className="focus-ring dashboard-quick-link inline-flex min-h-[44px] items-center rounded-input border border-slate-200 bg-white px-4 py-2 text-body-sm font-medium text-slate-800 transition hover:border-brand-300 hover:bg-brand-50">
               Admissions tools
             </Link>
           </li>

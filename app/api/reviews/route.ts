@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { reviewCreateSchema } from "@/lib/validation";
 import { sanitizeText } from "@/lib/sanitize";
 import { updateMentorRatingAggregate } from "@/services/review";
+import { createNotification } from "@/services/notifications";
 
 export async function GET() {
   try {
@@ -83,6 +84,13 @@ export async function POST(req: NextRequest) {
     });
 
     await updateMentorRatingAggregate(booking.mentorId);
+    await createNotification({
+      recipientId: booking.mentorId,
+      actorId: currentUser.id,
+      type: "REVIEW_RECEIVED",
+      title: "You received a new review",
+      linkUrl: "/reviews"
+    });
     return ok({ review }, 201);
   } catch (error) {
     return handleApiError(error);

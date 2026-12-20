@@ -20,7 +20,7 @@ const fontSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "LinkU",
+  title: "Conitibi",
   description: "Student-to-mentor and student-to-student networking platform"
 };
 

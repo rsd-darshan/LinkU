@@ -46,7 +46,7 @@ const TOPIC_STOP_WORDS = new Set([
   "post",
   "channel",
   "channels",
-  "linku"
+  "conitibi"
 ]);
 
 function trendScore(post: TrendingPost) {

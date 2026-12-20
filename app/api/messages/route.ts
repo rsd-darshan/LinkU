@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { handleApiError, ok, badRequest } from "@/lib/http";
+import { handleApiError, ok, badRequest, tooManyRequests } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { canUsersMessage } from "@/services/chat-access";
 import { messageCreateSchema } from "@/lib/validation";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
   try {
@@ -47,6 +48,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const currentUser = await requireUser();
+    const rl = checkRateLimit(`message:${currentUser.id}`, 30, 60_000);
+    if (!rl.allowed) return tooManyRequests(rl.retryAfterSeconds);
+
     const body = await request.json();
     const parsed = messageCreateSchema.safeParse(body);
     if (!parsed.success) {

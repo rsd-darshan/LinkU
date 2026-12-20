@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
+import { SignedIn, SignedOut, SignInButton, UserButton, useAuth } from "@clerk/nextjs";
+import { useNotificationsSummary } from "@/lib/use-notifications-summary";
 
 function SearchIcon() {
   return (
@@ -46,6 +47,8 @@ export function TopNav() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const clerkEnabled = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
   const [query, setQuery] = useState("");
+  const { isSignedIn } = useAuth();
+  const { unreadCount } = useNotificationsSummary(clerkEnabled && Boolean(isSignedIn));
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -88,7 +91,7 @@ export function TopNav() {
 
   function utilityLinkClass(href: string) {
     if (isActive(href)) {
-      return "text-brand-500";
+      return "bg-brand-50 text-brand-700";
     }
     return "text-ink-secondary hover:bg-black/[0.07] hover:text-brand-500";
   }
@@ -102,9 +105,9 @@ export function TopNav() {
           aria-current={pathname === "/" ? "page" : undefined}
         >
           <span className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">
-            L
+            C
           </span>
-          <span className="hidden sm:inline">LinkU</span>
+          <span className="hidden sm:inline">Conitibi</span>
         </Link>
         <form
           className="search-form-nav relative hidden max-w-md flex-1 md:block"
@@ -140,7 +143,7 @@ export function TopNav() {
               href={link.href}
               className={`focus-ring rounded-full px-3 py-2 font-bold transition ${
                 isActive(link.href)
-                  ? "text-ink"
+                  ? "bg-brand-50 text-brand-700"
                   : "text-ink-secondary hover:bg-black/[0.07] hover:text-ink"
               }`}
               aria-current={isActive(link.href) ? "page" : undefined}
@@ -154,10 +157,18 @@ export function TopNav() {
             <Link
               key={link.href}
               href={link.href}
-              className={`focus-ring inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-2 rounded-full p-2 transition xl:px-3 ${utilityLinkClass(link.href)}`}
+              className={`focus-ring relative inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-2 rounded-full p-2 transition xl:px-3 ${utilityLinkClass(link.href)}`}
               aria-current={isActive(link.href) ? "page" : undefined}
             >
               {link.icon as ReactNode}
+              {link.href === "/notifications" && unreadCount > 0 && (
+                <span
+                  className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-like px-1 text-[10px] font-bold leading-none text-white animate-fade-in"
+                  aria-label={`${unreadCount} unread notifications`}
+                >
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
               <span className="hidden font-bold lg:inline">{link.label}</span>
             </Link>
           ))}

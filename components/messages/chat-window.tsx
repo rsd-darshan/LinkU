@@ -2,6 +2,7 @@
 
 import { useRef, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
+import { Avatar } from "@/components/ui/avatar";
 
 export type ChatMessage = {
   id: string;
@@ -16,7 +17,7 @@ interface ChatWindowProps {
   onSend: (body: string) => void;
   newMessagesStartIndex?: number;
   header?: {
-    avatarLetter: string;
+    imageUrl?: string | null;
     name: string;
     onVideoCall?: () => void;
     isCallDisabled?: boolean;
@@ -72,15 +73,10 @@ export function ChatWindow({ messages, onSend, newMessagesStartIndex = -1, heade
     <section className="flex h-full min-h-0 flex-col overflow-hidden bg-transparent">
       {header ? (
         <header className="chat-header gap-3 bg-transparent px-4 py-3 shadow-none">
-          <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-600 text-sm font-semibold text-white"
-            aria-hidden
-          >
-            {header.avatarLetter}
-          </span>
+          <Avatar imageUrl={header.imageUrl} name={header.name} className="h-10 w-10 text-sm" gradientClassName="from-brand-500 to-brand-600" />
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-body font-semibold text-slate-900">{header.name}</h2>
-            <p className="text-caption text-slate-500">Active on LinkU</p>
+            <p className="text-caption text-slate-500">Active on Conitibi</p>
           </div>
           {header.onVideoCall && (
             <button

@@ -16,6 +16,7 @@ export async function GET() {
           requester: {
             select: {
               id: true,
+              imageUrl: true,
               studentProfile: { select: { fullName: true } },
               mentorProfile: { select: { fullName: true } }
             }
@@ -23,6 +24,7 @@ export async function GET() {
           receiver: {
             select: {
               id: true,
+              imageUrl: true,
               studentProfile: { select: { fullName: true } },
               mentorProfile: { select: { fullName: true } }
             }

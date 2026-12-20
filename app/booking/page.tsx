@@ -11,7 +11,7 @@ export default function BookingPage() {
         <span className="route-badge">Session planner</span>
         <h1 id="booking-title" className="page-title">Book a session</h1>
         <p className="page-description">
-          Choose a mentor, pick a time slot, and complete checkout. You can also <Link href="/mentors" className="text-brand-600 hover:underline">browse mentors</Link> first. LinkU applies a 15% platform fee.
+          Choose a mentor, pick a time slot, and complete checkout. You can also <Link href="/mentors" className="text-brand-600 hover:underline">browse mentors</Link> first. Conitibi applies a 15% platform fee.
         </p>
       </div>
       <Suspense fallback={

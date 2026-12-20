@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
       },
       include: {
         user: {
-          select: { id: true, email: true }
+          select: { id: true, email: true, imageUrl: true, profileSlug: true }
         }
       },
       take: 50

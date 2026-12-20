@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { MentorCard } from "@/components/mentor/mentor-card";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ type Recommendation = {
     hourlyRateCents: number;
     averageRating: string;
     verificationBadge: boolean;
+    user: { imageUrl: string | null } | null;
   };
 };
 
@@ -137,23 +139,36 @@ export function MentorDiscoveryClient() {
           <CardSkeleton />
         </div>
       ) : null}
-      {error && !loading ? (
+      {error && !loading && error === "Student profile not found" ? (
+        <StateMessage
+          variant="empty"
+          title="Finish your profile to browse mentors"
+          description="We use your profile (major, GPA, target universities) to match and rank mentors for you."
+        >
+          <Link href="/profile">
+            <Button>Complete your profile</Button>
+          </Link>
+        </StateMessage>
+      ) : null}
+      {error && !loading && error !== "Student profile not found" ? (
         <StateMessage variant="error" title="Couldn't load mentors" description={error} />
       ) : null}
       {!loading && !error && results.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2">
-          {results.map((item) => (
-            <MentorCard
-              key={item.mentor.userId}
-              id={item.mentor.userId}
-              name={item.mentor.fullName}
-              university={item.mentor.university}
-              major={item.mentor.major}
-              rateCents={item.mentor.hourlyRateCents}
-              rating={Number(item.mentor.averageRating || 0)}
-              score={item.score}
-              verified={item.mentor.verificationBadge}
-            />
+          {results.map((item, index) => (
+            <div key={item.mentor.userId} className="animate-fade-in-up" style={{ animationDelay: `${Math.min(index, 8) * 40}ms`, animationFillMode: "backwards" }}>
+              <MentorCard
+                id={item.mentor.userId}
+                name={item.mentor.fullName}
+                university={item.mentor.university}
+                major={item.mentor.major}
+                rateCents={item.mentor.hourlyRateCents}
+                rating={Number(item.mentor.averageRating || 0)}
+                score={item.score}
+                verified={item.mentor.verificationBadge}
+                imageUrl={item.mentor.user?.imageUrl}
+              />
+            </div>
           ))}
         </div>
       ) : null}

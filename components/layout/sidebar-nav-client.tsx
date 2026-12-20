@@ -2,22 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Avatar } from "@/components/ui/avatar";
 
 type JoinedChannel = { channel: { id: string; name: string; slug: string } };
+type Viewer = {
+  name: string;
+  role: "STUDENT" | "MENTOR" | "ADMIN";
+  imageUrl?: string | null;
+  profileSlug?: string | null;
+} | null;
 
 const primaryLinks = [
   { href: "/", label: "Feed", title: "See posts from your channels and network" },
   { href: "/dashboard", label: "Dashboard", title: "Your overview and quick actions" },
-  { href: "/linku-ai", label: "LinkU-AI", title: "Admissions tools and comparisons" },
+  { href: "/conitibi-ai", label: "Conitibi-AI", title: "Admissions tools and comparisons" },
   { href: "/mentors", label: "Mentors", title: "Find and book mentors" },
   { href: "/channels", label: "Channels", title: "Find and join communities" },
   { href: "/networking", label: "Connections", title: "Meet peers and build your network" }
-];
-
-const utilityLinks = [
-  { href: "/notifications", label: "Notifications", title: "Requests, replies, and activity" },
-  { href: "/messages", label: "Messages", title: "Message your connections" },
-  { href: "/profile", label: "Profile", title: "Your profile and settings" }
 ];
 
 const iconClass = "h-[26px] w-[26px] shrink-0";
@@ -37,29 +38,20 @@ function GlobeIcon() {
 function UsersIcon() {
   return <svg viewBox="0 0 24 24" className={iconClass} fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="10" r="2.5" /><path d="M3 20c0-3.5 3-6 6-6s6 2.5 6 6M15 20c0-2.3 1.6-4 4-4" strokeLinecap="round" /></svg>;
 }
-function BellIcon() {
-  return <svg viewBox="0 0 24 24" className={iconClass} fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 10a6 6 0 1 1 12 0v5l2 2H4l2-2v-5Z" strokeLinecap="round" strokeLinejoin="round" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>;
-}
-function ChatIcon() {
-  return <svg viewBox="0 0 24 24" className={iconClass} fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 5h16v10H8l-4 4V5Z" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-}
 function SparklesIcon() {
   return <svg viewBox="0 0 24 24" className={iconClass} fill="none" stroke="currentColor" strokeWidth="2"><path d="m12 3-1.5 4.5L6 8l4.5 1.5L12 14l1.5-4.5L18 8l-4.5-1.5L12 3Z" strokeLinecap="round" strokeLinejoin="round" /><path d="M5 21v-2M19 21v-2M3 5v2M21 5v2" strokeLinecap="round" /></svg>;
 }
-function ProfileIcon() {
-  return <svg viewBox="0 0 24 24" className={iconClass} fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="3.5" /><path d="M4 20c1.5-3.3 4.5-5 8-5s6.5 1.7 8 5" strokeLinecap="round" /></svg>;
+function ChevronRightIcon() {
+  return <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-ink-tertiary" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   "/": HomeIcon,
   "/dashboard": ChartIcon,
-  "/linku-ai": SparklesIcon,
+  "/conitibi-ai": SparklesIcon,
   "/mentors": GraduationIcon,
   "/channels": GlobeIcon,
-  "/networking": UsersIcon,
-  "/notifications": BellIcon,
-  "/messages": ChatIcon,
-  "/profile": ProfileIcon
+  "/networking": UsersIcon
 };
 
 function isActive(pathname: string | null, href: string) {
@@ -68,11 +60,13 @@ function isActive(pathname: string | null, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SidebarNavClient({ joinedChannels }: { joinedChannels: JoinedChannel[] }) {
+const roleLabel: Record<string, string> = { STUDENT: "Student", MENTOR: "Mentor", ADMIN: "Admin" };
+
+export function SidebarNavClient({ joinedChannels, viewer }: { joinedChannels: JoinedChannel[]; viewer?: Viewer }) {
   const pathname = usePathname();
   const linkBase =
     "focus-ring flex w-full min-w-0 items-center gap-4 rounded-full py-2.5 pl-2 pr-3 text-[1.0625rem] font-semibold leading-snug tracking-snug transition-colors duration-fast xl:gap-5 xl:pl-3 xl:pr-4";
-  const linkActive = "font-bold text-ink";
+  const linkActive = "bg-brand-50 font-bold text-brand-700";
   const linkInactive = "text-ink-secondary hover:bg-black/[0.07] hover:text-ink";
 
   return (
@@ -98,7 +92,7 @@ export function SidebarNavClient({ joinedChannels }: { joinedChannels: JoinedCha
 
       <Link
         href="/"
-        className="focus-ring mt-4 inline-flex w-full max-w-[280px] items-center justify-center rounded-full bg-brand-500 py-3 text-center text-body-sm font-bold text-white shadow-none transition hover:brightness-95"
+        className="focus-ring mt-4 inline-flex w-full max-w-[280px] items-center justify-center rounded-full bg-gradient-to-r from-brand-500 to-brand-700 py-3 text-center text-body-sm font-bold text-white shadow-sm transition hover:brightness-105"
         title="Compose a post on the feed"
       >
         Post
@@ -124,24 +118,19 @@ export function SidebarNavClient({ joinedChannels }: { joinedChannels: JoinedCha
         </div>
       </div>
 
-      <nav className="mt-6 flex flex-col gap-0.5 border-t border-line pt-4" aria-label="Quick links">
-        {utilityLinks.map((link) => {
-          const active = isActive(pathname, link.href);
-          const Icon = iconMap[link.href];
-          return (
-            <Link
-              key={link.href}
-              href={link.href}
-              title={link.title}
-              className={`${linkBase} ${active ? linkActive : linkInactive}`}
-              aria-current={active ? "page" : undefined}
-            >
-              {Icon ? <Icon /> : null}
-              <span className="truncate">{link.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      {viewer ? (
+        <Link
+          href={`/profile/${viewer.profileSlug ?? ""}`}
+          className="focus-ring group mt-6 flex items-center gap-3 rounded-2xl border border-line bg-page-subtle p-2.5 transition hover:border-brand-300 hover:bg-page"
+        >
+          <Avatar imageUrl={viewer.imageUrl} name={viewer.name} className="h-10 w-10 shrink-0 text-caption" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-body-sm font-bold text-ink">{viewer.name}</p>
+            <p className="truncate text-caption text-ink-secondary">{roleLabel[viewer.role] ?? viewer.role}</p>
+          </div>
+          <ChevronRightIcon />
+        </Link>
+      ) : null}
     </aside>
   );
 }

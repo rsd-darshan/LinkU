@@ -23,7 +23,8 @@ export async function GET(
         scholarships: true,
         availableTimeSlots: true,
         verificationBadge: true,
-        verificationStatus: true
+        verificationStatus: true,
+        user: { select: { imageUrl: true } }
       }
     });
 

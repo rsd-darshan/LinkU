@@ -4,12 +4,13 @@ import { requireUser } from "@/lib/auth";
 import { handleApiError, ok, badRequest } from "@/lib/http";
 import { canUsersMessage } from "@/services/chat-access";
 import { prisma } from "@/lib/prisma";
+import { callInviteSchema } from "@/lib/validation";
 
 /** Agora channel names must be ≤64 bytes and use only a-z, A-Z, 0-9, and limited symbols. */
 function generateChannelName(): string {
   const t = Date.now().toString(36);
   const r = randomBytes(8).toString("hex");
-  return `linku-${t}-${r}`;
+  return `conitibi-${t}-${r}`;
 }
 
 const pendingInvites = new Map<string, { from: string; fromName: string; channelName: string; timestamp: number }[]>();
@@ -22,9 +23,7 @@ export async function POST(request: NextRequest) {
   try {
     const currentUser = await requireUser();
     const body = await request.json();
-    const { to: receiverId } = body as { to?: string };
-
-    if (!receiverId) return badRequest("to (receiverId) is required");
+    const { to: receiverId } = callInviteSchema.parse(body);
 
     const allowed = await canUsersMessage({
       senderId: currentUser.id,

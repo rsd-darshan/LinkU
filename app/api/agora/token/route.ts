@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { handleApiError, ok, badRequest } from "@/lib/http";
 import { RtcTokenBuilder, RtcRole } from "agora-token";
+import { agoraTokenSchema } from "@/lib/validation";
 
 const APP_ID = process.env.AGORA_APP_ID;
 const APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE;
@@ -26,11 +27,7 @@ export async function POST(request: NextRequest) {
 
     const currentUser = await requireUser();
     const body = await request.json();
-    const { channelName } = body as { channelName?: string };
-
-    if (!channelName || typeof channelName !== "string") {
-      return badRequest("channelName is required");
-    }
+    const { channelName } = agoraTokenSchema.parse(body);
 
     const uid = hashUserIdToUid(currentUser.id);
     const tokenExpire = 3600;
