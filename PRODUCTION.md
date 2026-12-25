@@ -1,6 +1,6 @@
 # Production Readiness Checklist
 
-Use this checklist before deploying LinkU to production. For a full analysis (architecture, gaps, priorities), see [docs/PRODUCTION-READINESS-ANALYSIS.md](docs/PRODUCTION-READINESS-ANALYSIS.md).
+Use this checklist before deploying Conitibi to production. For a full analysis (architecture, gaps, priorities), see [docs/PRODUCTION-READINESS-ANALYSIS.md](docs/PRODUCTION-READINESS-ANALYSIS.md).
 
 ## 1. Environment & secrets
 
@@ -10,7 +10,7 @@ Use this checklist before deploying LinkU to production. For a full analysis (ar
 - [ ] **Stripe (optional)** – Configure only if payment flow is enabled; set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
 - [ ] **S3** – Production bucket with correct CORS and IAM; restrict presign to allowed paths/sizes.
 - [ ] **Agora** – Production app ID and certificate for video calls.
-- [ ] **NEXT_PUBLIC_APP_URL** – Set to your production URL (e.g. `https://app.linku.com`).
+- [ ] **NEXT_PUBLIC_APP_URL** – Set to your production URL (e.g. `https://app.conitibi.com`).
 
 ## 2. Security
 

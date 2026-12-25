@@ -6,7 +6,7 @@ This repository follows domain-oriented boundaries while keeping Next.js App Rou
 app/
   page.tsx, layout.tsx, globals.css
   api/                  # HTTP boundary (request/response)
-  linku-ai/             # AI product surfaces
+  conitibi-ai/             # AI product surfaces
   feed/, channels/, messages/, booking/, mentors/ ...
 
 components/

@@ -1,8 +1,10 @@
-# LinkU
+# Conitibi
+
+Founded by Darshan Poudel.
 
 There are millions of students navigating college admissions — and most of them are doing it alone, scattered across hundreds of Reddit threads, Discord servers, and anonymous forums. Communities like [r/ApplyingToCollege](https://www.reddit.com/r/ApplyingToCollege/) (1.3M+ members), [r/college](https://www.reddit.com/r/college/) (2.9M+ members), and [r/IntltoUSA](https://www.reddit.com/r/IntltoUSA/) (52k+ members) are full of students asking the same questions, looking for the same guidance — but getting buried under noise, outdated advice, and no real structure.
 
-**LinkU brings all of that into one place.**
+**Conitibi brings all of that into one place.**
 
 A platform where students connect directly with mentors who have already been through it — people from their target universities, their intended major, their country. Where conversations are organized, sessions are bookable, and the guidance is real. Not another Reddit thread. Not another Discord server. A purpose-built space for the college admissions journey.
 
@@ -11,12 +13,12 @@ A platform where students connect directly with mentors who have already been th
 ## What it does
 
 - **Mentor discovery** — browse and filter mentors by major, university, country, and hourly rate; a scoring engine ranks results by how well each mentor matches a student's profile
-- **Session booking** — book 30 or 60-minute paid sessions; LinkU takes a 15% platform fee and mentors receive 85%
+- **Session booking** — book 30 or 60-minute paid sessions; Conitibi takes a 15% platform fee and mentors receive 85%
 - **Messaging** — direct chat between students and mentors with typing indicators and message history
 - **Video calls** — in-app video sessions powered by Agora
 - **Networking** — send and manage connection requests
 - **Feed** — university-specific channels where students and mentors post, comment, upvote, and share
-- **LinkU AI** — admissions intelligence module with essay analysis, university comparison, and outcome predictions; college data is refreshed weekly from CDS, IPEDS, and NCES sources
+- **Conitibi AI** — admissions intelligence module with essay analysis, university comparison, and outcome predictions; college data is refreshed weekly from CDS, IPEDS, and NCES sources
 - **Admin panel** — account moderation and platform management
 
 ---
@@ -60,7 +62,7 @@ cp .env.example .env.local
 npm run prisma:generate
 npm run prisma:migrate
 
-# 5. (Optional) Seed university data for LinkU AI
+# 5. (Optional) Seed university data for Conitibi AI
 npm run prisma:seed
 
 # 6. Start the dev server
@@ -82,7 +84,7 @@ Copy `.env.example` to `.env.local` and fill in the values:
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 # Database
-DATABASE_URL=postgresql://linku:linku@localhost:5433/linku
+DATABASE_URL=postgresql://conitibi:conitibi@localhost:5433/conitibi
 
 # Clerk (auth)
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
@@ -92,9 +94,9 @@ CLERK_SECRET_KEY=
 AGORA_APP_ID=
 AGORA_APP_CERTIFICATE=
 
-# OpenRouter (LinkU AI)
+# OpenRouter (Conitibi AI)
 OPENROUTER_API_KEY=
-LINKU_AI_CRON_SECRET=
+CONITIBI_AI_CRON_SECRET=
 
 # Stripe (optional — payments)
 STRIPE_SECRET_KEY=
@@ -108,7 +110,7 @@ S3_SECRET_ACCESS_KEY=
 S3_PUBLIC_BASE_URL=
 ```
 
-See `.env.example` for the full list including optional tuning variables for the matching algorithm and LinkU AI weights.
+See `.env.example` for the full list including optional tuning variables for the matching algorithm and Conitibi AI weights.
 
 ### Scripts
 
@@ -129,14 +131,14 @@ npm run prisma:studio # Open Prisma Studio
 ```
 app/          # Next.js routes and pages
 components/   # UI components
-lib/          # Utilities, auth helpers, LinkU AI logic
+lib/          # Utilities, auth helpers, Conitibi AI logic
 services/     # Business logic (matching, booking, reviews, feed ranking)
 prisma/       # Database schema and migrations
 ```
 
 ### Deployment
 
-The project is configured for Vercel with a weekly cron job (`vercel.json`) that refreshes college statistics data for the LinkU AI module.
+The project is configured for Vercel with a weekly cron job (`vercel.json`) that refreshes college statistics data for the Conitibi AI module.
 
 Before deploying to production:
 

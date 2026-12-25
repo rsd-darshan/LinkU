@@ -19,7 +19,7 @@
    npm run prisma:generate
    npm run prisma:migrate
    ```
-5. **Optional seed** (university list for LinkU-AI):
+5. **Optional seed** (university list for Conitibi-AI):
    ```bash
    npx prisma db seed
    ```

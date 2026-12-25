@@ -1,7 +1,7 @@
 {
   "crons": [
     {
-      "path": "/api/linku-ai/cron/fetch",
+      "path": "/api/conitibi-ai/cron/fetch",
       "schedule": "0 6 * * 0"
     }
   ]

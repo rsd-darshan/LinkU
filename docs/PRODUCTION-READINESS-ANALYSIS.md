@@ -1,30 +1,30 @@
-# LinkU: End-to-End Analysis & Production Readiness
+# Conitibi: End-to-End Analysis & Production Readiness
 
 ## 1. Application Overview
 
 ### Purpose
-LinkU is a **two-sided student platform** that connects:
+Conitibi is a **two-sided student platform** that connects:
 - **Students** with **mentors** (book paid sessions, get advice, video calls)
 - **Students** with **peers** (connections, channels, feed, messaging)
-- **Students** with **admissions intelligence** (LinkU-AI: profile, applications, essay analysis, fit scoring, comparison)
+- **Students** with **admissions intelligence** (Conitibi-AI: profile, applications, essay analysis, fit scoring, comparison)
 
 ### Target Users
 | User type | Primary goals |
 |-----------|----------------|
 | **Students** | Find mentors, book sessions, build profile, manage applications, compare fit, network with peers, consume feed |
 | **Mentors** | Get discovered, manage availability, earn via sessions, receive reviews |
-| **Admins** | Approve mentors, manage users, moderate content, manage LinkU-AI data (raw data, statistics, outcomes) |
+| **Admins** | Approve mentors, manage users, moderate content, manage Conitibi-AI data (raw data, statistics, outcomes) |
 
 ### Core Value Proposition
 - **Mentorship**: Matching engine (major, country, GPA, target schools) + booking workflow + Agora video.
 - **Community**: Channels, feed (for-you ranking), posts, comments, upvotes, sharing; connections and DMs.
-- **Admissions (LinkU-AI)**: Global profile, university applications and supplements, essay analysis (OpenRouter), fit bands, peer comparison, outcome self-report for future ML.
+- **Admissions (Conitibi-AI)**: Global profile, university applications and supplements, essay analysis (OpenRouter), fit bands, peer comparison, outcome self-report for future ML.
 
 ### Current Architecture (High Level)
 - **Frontend**: Next.js 16 App Router, React 19, Tailwind, design tokens in `globals.css` + `tailwind.config.ts`, shared components (`card-app`, `focus-ring`, `StateMessage`).
-- **Auth**: Clerk; DB user sync via `getCurrentDbUser()`; role in metadata. **Route protection**: `proxy.ts` (Clerk middleware) protects all app routes (/, dashboard, profile, channels, messages, admin, booking, mentors, linku-ai, networking, notifications, reviews, feed, search, post); admin routes redirect non-admins to dashboard.
+- **Auth**: Clerk; DB user sync via `getCurrentDbUser()`; role in metadata. **Route protection**: `proxy.ts` (Clerk middleware) protects all app routes (/, dashboard, profile, channels, messages, admin, booking, mentors, conitibi-ai, networking, notifications, reviews, feed, search, post); admin routes redirect non-admins to dashboard.
 - **Backend**: API routes under `app/api/`, Prisma + PostgreSQL, Zod validation in many (not all) routes, `lib/http.ts` for consistent responses and `handleApiError()`.
-- **Services**: `booking`, `chat-access`, `matching`, `review`, `upload`, optional `stripe` module, `realtime` (implementation pending), feed-ranking, LinkU-AI (comparison engine, data pipeline, OpenRouter).
+- **Services**: `booking`, `chat-access`, `matching`, `review`, `upload`, optional `stripe` module, `realtime` (implementation pending), feed-ranking, Conitibi-AI (comparison engine, data pipeline, OpenRouter).
 
 ---
 
@@ -36,7 +36,7 @@ LinkU is a **two-sided student platform** that connects:
 - **Realtime**: `services/realtime.ts` still needs provider integration; messaging/notifications rely on polling.
 - **Audit logging**: No audit log for admin actions, payments, or sensitive ops.
 - **Rate limiting**: No API rate limiting (auth, booking, messages, uploads).
-- **LinkU-AI**: Cron and outcomes are admin-only; student self-report exists. No in-app “results” dashboard for students.
+- **Conitibi-AI**: Cron and outcomes are admin-only; student self-report exists. No in-app “results” dashboard for students.
 
 ### 2.2 Frontend (UI/UX, Responsiveness, A11y, Performance, Consistency)
 - **Strengths**: Design tokens, `StateMessage`, focus rings, reduced motion, semantic headings, some `aria-*`.
@@ -58,8 +58,8 @@ LinkU is a **two-sided student platform** that connects:
   - **Security**: No CSRF beyond SameSite cookies; no rate limiting; S3 presign doesn’t restrict key prefix by user (key includes `users/${userId}` — good).
 
 ### 2.4 Scalability & Maintainability
-- **Services**: Domain logic in `services/` and `lib/linku-ai/` is good; some API routes are large (e.g. compare) and could delegate to a service.
-- **Code organization**: Shared types live in `lib/validation.ts` and `lib/linku-ai/schemas.ts`; a single `lib/api-types.ts` or per-domain types could reduce duplication.
+- **Services**: Domain logic in `services/` and `lib/conitibi-ai/` is good; some API routes are large (e.g. compare) and could delegate to a service.
+- **Code organization**: Shared types live in `lib/validation.ts` and `lib/conitibi-ai/schemas.ts`; a single `lib/api-types.ts` or per-domain types could reduce duplication.
 - **Config**: Feature flags and env-based toggles are minimal; no central config module.
 
 ### 2.5 Validation, Errors, Loading, Edge Cases, User Feedback
@@ -81,7 +81,7 @@ LinkU is a **two-sided student platform** that connects:
 ## 3. Implementation Priorities
 
 ### P0 (Security & Correctness)
-1. **Middleware**: Protect all app routes that require auth in `proxy.ts` (booking, mentors, linku-ai, networking, notifications, reviews, feed, search) so unauthenticated users are redirected in one place. (Done.)
+1. **Middleware**: Protect all app routes that require auth in `proxy.ts` (booking, mentors, conitibi-ai, networking, notifications, reviews, feed, search) so unauthenticated users are redirected in one place. (Done.)
 2. **API validation**: Ensure every mutation uses Zod (or shared schema); return consistent 400 messages.
 3. **Error handling**: Never expose stack or internal details in production; add request-scoped logging for 5xx.
 
@@ -108,7 +108,7 @@ LinkU is a **two-sided student platform** that connects:
 - **API response shape**: Standardize on `{ data?: T, error?: string, code?: string }` for JSON responses where useful; keep `ok(data)` for success and `{ error }` for errors.
 - **Buttons**: Extract `<Button variant="primary" | "secondary" | "danger">` with consistent size and focus.
 - **Forms**: Shared `<FormField error="">` and label/input grouping for accessibility and consistency.
-- **LinkU-AI**: Compare route could call a `compareService()` in `lib/linku-ai/` to keep the route thin.
+- **Conitibi-AI**: Compare route could call a `compareService()` in `lib/conitibi-ai/` to keep the route thin.
 
 ---
 

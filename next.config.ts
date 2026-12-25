@@ -13,7 +13,9 @@ const nextConfig: NextConfig = {
     ]
   },
   experimental: {
-    optimizeCss: true,
+    // optimizeCss requires the `critters` package, which isn't a project dependency —
+    // enabling this without it crashes Next's own error-page rendering (masking the
+    // real error behind a blank "Internal Server Error") whenever any page throws.
     optimizePackageImports: ["react", "react-dom"]
   },
   serverExternalPackages: ["socket.io"],

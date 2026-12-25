@@ -1,4 +1,4 @@
-# LinkU — Senior SWE Recommendations
+# Conitibi — Senior SWE Recommendations
 
 Prioritised ideas to add or improve, based on the current codebase (student–mentor platform, bookings, messaging, video calls, channels/feed, admin).
 

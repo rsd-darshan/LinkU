@@ -1,4 +1,4 @@
-# LinkU-AI: ML readiness and outcomes
+# Conitibi-AI: ML readiness and outcomes
 
 ## AdmissionsOutcome table
 
@@ -6,7 +6,7 @@ The `AdmissionsOutcome` table stores one row per known result (Accepted / Reject
 
 ### profile_vector contract
 
-When ingesting outcomes (e.g. via `POST /api/linku-ai/outcomes`), send a normalized profile vector. Recommended shape:
+When ingesting outcomes (e.g. via `POST /api/conitibi-ai/outcomes`), send a normalized profile vector. Recommended shape:
 
 - `gpa` (number)
 - `sat` (number or null)
@@ -22,7 +22,7 @@ No exact acceptance probability is stored; only the outcome (ACCEPTED, REJECTED,
 
 ### Ingesting outcomes
 
-- **Admin API**: `POST /api/linku-ai/outcomes` with body `{ universityId, result, profileVector, userId? }`. Requires ADMIN role.
+- **Admin API**: `POST /api/conitibi-ai/outcomes` with body `{ universityId, result, profileVector, userId? }`. Requires ADMIN role.
 - **Batch**: Build a script that reads from your source (e.g. survey, manual sheet), normalizes each row into `profile_vector`, and calls the API or inserts via Prisma.
 
 ### Future ML upgrade

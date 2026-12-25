@@ -1,6 +1,6 @@
-# LinkU – Tech stack (for AI and developers)
+# Conitibi – Tech stack (for AI and developers)
 
-This file describes the technologies and conventions used in the LinkU codebase so that AI assistants and new developers can stay consistent.
+This file describes the technologies and conventions used in the Conitibi codebase so that AI assistants and new developers can stay consistent.
 
 ## Core
 

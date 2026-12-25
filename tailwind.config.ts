@@ -85,13 +85,19 @@ const config: Config = {
         pill: "9999px"
       },
       boxShadow: {
-        card: "none",
-        "card-hover": "none",
-        glass: "none"
+        /** Resting elevation for cards that should read as tappable/liftable surfaces. */
+        card: "0 1px 2px rgba(15, 20, 25, 0.04)",
+        "card-hover": "0 8px 24px -4px rgba(15, 20, 25, 0.10), 0 2px 6px -1px rgba(15, 20, 25, 0.06)",
+        elevated: "0 8px 24px -4px rgba(15, 20, 25, 0.10), 0 2px 6px -1px rgba(15, 20, 25, 0.06)",
+        /** Popovers/menus/modals — one step stronger than card-hover. */
+        popover: "0 12px 32px -6px rgba(15, 20, 25, 0.16), 0 4px 10px -2px rgba(15, 20, 25, 0.08)",
+        /** Sticky header once content has scrolled beneath it. */
+        glass: "0 1px 3px rgba(15, 20, 25, 0.06)"
       },
       transitionDuration: {
         fast: "120ms",
-        normal: "160ms"
+        normal: "160ms",
+        slow: "240ms"
       },
       transitionTimingFunction: {
         smooth: "cubic-bezier(0.25, 0.1, 0.25, 1)"
@@ -104,11 +110,22 @@ const config: Config = {
         "fade-in-up": {
           "0%": { opacity: "0", transform: "translateY(4px)" },
           "100%": { opacity: "1", transform: "translateY(0)" }
+        },
+        "scale-in": {
+          "0%": { opacity: "0", transform: "scale(0.96)" },
+          "100%": { opacity: "1", transform: "scale(1)" }
+        },
+        "pop": {
+          "0%": { transform: "scale(1)" },
+          "50%": { transform: "scale(1.06)" },
+          "100%": { transform: "scale(1)" }
         }
       },
       animation: {
         "fade-in": "fade-in 0.15s ease-out",
-        "fade-in-up": "fade-in-up 0.18s ease-out"
+        "fade-in-up": "fade-in-up 0.18s ease-out",
+        "scale-in": "scale-in 0.15s cubic-bezier(0.25, 0.1, 0.25, 1)",
+        "pop": "pop 0.24s cubic-bezier(0.25, 0.1, 0.25, 1)"
       }
     }
   },

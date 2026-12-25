@@ -1,0 +1,12 @@
+/goal Fix all broken features, redirections, and UI issues in this application.
+
+First explore the full codebase to understand the structure and find all broken parts.
+
+Success criteria:
+- All known features work without errors
+- All redirections function correctly
+- UI has no broken elements or layout issues
+- No console errors or runtime issues
+- The app runs cleanly
+
+Stop after maximum 10 turns if not fully resolved.
